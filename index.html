@@ -639,6 +639,57 @@ body {
   .section-title { font-size: 18px; }
 }
 
+/* Celular (<600px): tabelas viram cartões empilhados.
+   O JS copia os títulos das colunas para data-label em cada célula;
+   tabelas com a classe .no-stack mantêm a rolagem lateral. */
+@media (max-width: 599px) {
+  table:not(.no-stack),
+  table:not(.no-stack) tbody { display: block; width: 100%; }
+  table:not(.no-stack) thead { display: none; }
+  table:not(.no-stack) tbody tr {
+    display: block;
+    background: var(--white) !important;
+    border: 1px solid var(--border-mid) !important;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow);
+  }
+  table:not(.no-stack) tbody td {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    width: auto !important;
+    padding: 5px 0 !important;
+    border: none !important;
+    text-align: right !important;
+  }
+  table:not(.no-stack) tbody td::before {
+    content: attr(data-label);
+    font-family: 'Cinzel', serif;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    text-align: left;
+  }
+  table:not(.no-stack) tbody td:not([data-label])::before { content: none; }
+  /* Coluna de ações (sem título): botões alinhados à direita */
+  table:not(.no-stack) tbody td:not([data-label]) { justify-content: flex-end; }
+  /* Células vazias de espaçamento somem */
+  table:not(.no-stack) tbody td:empty:not([data-label]) { display: none !important; }
+  /* Linhas de "nenhum registro" (colspan) centralizadas */
+  table:not(.no-stack) tbody td[colspan] { justify-content: center; }
+
+  /* Painel Geral: grades com estilo embutido viram coluna única */
+  #dashboard-content div[style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
 /* Tablet portrait (600–767px): sidebar permanente */
 @media (min-width: 600px) and (max-width: 768px) {
   /* Sidebar permanente — como desktop */
@@ -3341,7 +3392,7 @@ function renderPermModulos() {
 
   el.innerHTML = notaAdmin + `
     <div style="overflow-x:auto">
-      <table style="width:100%;border-collapse:collapse;min-width:600px">
+      <table class="no-stack" style="width:100%;border-collapse:collapse;min-width:600px">
         <thead>
           <tr>
             <th style="${thL}">Módulo</th>
@@ -16634,6 +16685,34 @@ function _setupOfflineDetection() {
   if (!navigator.onLine) banner.style.display = 'block';
 }
 _setupOfflineDetection();
+
+// ===================== TABELAS EM CARTÕES (MOBILE) =====================
+// Copia os títulos das colunas (th) para o atributo data-label de cada célula,
+// permitindo que o CSS mobile (<600px) empilhe cada linha como um cartão.
+function _rotularTabelas() {
+  document.querySelectorAll('table:not(.no-stack)').forEach(tbl => {
+    const ths = tbl.querySelectorAll(':scope > thead th');
+    if (!ths.length) return;
+    const labels = Array.from(ths).map(th => (th.textContent || '').trim());
+    tbl.querySelectorAll(':scope > tbody > tr').forEach(tr => {
+      let col = 0;
+      Array.from(tr.children).forEach(cel => {
+        const span = cel.colSpan || 1;
+        if (span === 1 && labels[col] && !cel.hasAttribute('data-label')) {
+          cel.setAttribute('data-label', labels[col]);
+        }
+        col += span;
+      });
+    });
+  });
+}
+let _rotularPendente = false;
+new MutationObserver(() => {
+  if (_rotularPendente) return;
+  _rotularPendente = true;
+  requestAnimationFrame(() => { _rotularPendente = false; _rotularTabelas(); });
+}).observe(document.body, { childList: true, subtree: true });
+_rotularTabelas();
 </script>
 </body>
 </html>
