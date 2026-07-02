@@ -5189,11 +5189,13 @@ async function renderLogAcessos() {
   // Mostrar loading imediato
   el.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted);font-style:italic">Carregando log...</div>`;
 
-  // Buscar últimos 50 registros do Supabase
+  // Buscar histórico amplo: a tabela de 10 últimos usa o topo da lista,
+  // e o "Último Acesso por Irmão" precisa de janela longa para não marcar
+  // "Nunca registrado" para quem logou há mais tempo.
   const { data: log, error } = await sb.from('acessos_log')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(2000);
 
   if (error) {
     el.innerHTML = `<div style="text-align:center;padding:32px;color:var(--red)">❌ Erro ao carregar log: ${_esc(error.message)}</div>`;
@@ -5211,7 +5213,10 @@ async function renderLogAcessos() {
     <div class="card" style="margin-bottom:16px">
       <div class="card-header">
         <div class="card-title">📋 Log de Acessos dos Irmãos</div>
-        <button class="btn" onclick="limparLogAcessos()" style="font-size:11px;padding:6px 14px;color:var(--red);border-color:rgba(139,32,32,0.3)">🗑️ Limpar Log</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" onclick="abrirRelatorioAcessos30d()" style="font-size:11px;padding:6px 14px">📄 Relatório 30 dias</button>
+          <button class="btn" onclick="limparLogAcessos()" style="font-size:11px;padding:6px 14px;color:var(--red);border-color:rgba(139,32,32,0.3)">🗑️ Limpar Log</button>
+        </div>
       </div>
       <div style="padding:8px 22px 4px;font-size:12px;color:var(--text-muted);font-style:italic;border-bottom:1px solid var(--border)">
         Últimos 10 acessos registrados — sincronizado em todos os dispositivos.
@@ -5280,6 +5285,83 @@ async function renderLogAcessos() {
         </tbody>
       </table>
     </div>`;
+}
+
+// ── Relatório de acessos dos últimos 30 dias ──
+let _relAcessos30dCache = [];
+
+async function abrirRelatorioAcessos30d() {
+  if (document.getElementById('modal-rel-acessos')) return;
+
+  const desde = new Date(Date.now() - 30*24*60*60*1000);
+  const { data: log, error } = await sb.from('acessos_log')
+    .select('*')
+    .gte('created_at', desde.toISOString())
+    .order('created_at', { ascending: false })
+    .limit(5000);
+  if (error) { toast('❌ Erro ao carregar relatório: ' + error.message); return; }
+
+  _relAcessos30dCache = log || [];
+  const fmtDH = iso => iso
+    ? new Date(iso).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+    : '—';
+  const reais = _relAcessos30dCache.filter(r => r.tipo !== 'demo');
+  const distintos = new Set(reais.map(r => r.membro_id || (r.nome||'').toLowerCase())).size;
+
+  const linhas = _relAcessos30dCache.map(r => `
+    <tr style="border-bottom:1px solid var(--border)">
+      <td class="fg" style="font-size:13px;padding:7px 10px">${fmtDH(r.created_at)}</td>
+      <td style="font-weight:600;padding:7px 10px">${_esc(r.nome)||'—'}</td>
+      <td style="font-size:12px;color:var(--text-muted);padding:7px 10px">${_esc(r.cargo)||'—'}</td>
+      <td style="padding:7px 10px"><span class="badge b-active" style="font-size:9px">${r.perfil||'irmao'}</span></td>
+      <td style="padding:7px 10px;font-size:11px">${r.tipo==='demo'?'🧪 Demo':'🔐 Login'}</td>
+    </tr>`).join('');
+
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="modal-rel-acessos" style="position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)fecharRelatorioAcessos()">
+      <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:8px;width:min(860px,94vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-lg)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap">
+          <div class="fc" style="font-size:13px;font-weight:700;color:var(--navy)">📄 Relatório de Acessos — Últimos 30 dias</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" onclick="imprimirRelatorioAcessos30d()" style="font-size:11px;padding:6px 14px">🖨️ Imprimir</button>
+            <button class="btn" onclick="fecharRelatorioAcessos()" style="font-size:11px;padding:6px 14px">✕ Fechar</button>
+          </div>
+        </div>
+        <div style="padding:10px 20px;font-size:12px;color:var(--text-muted);font-style:italic;border-bottom:1px solid var(--border)">
+          ${_relAcessos30dCache.length} acessos no período · ${reais.length} logins reais · ${distintos} irmãos distintos · desde ${desde.toLocaleDateString('pt-BR')}
+        </div>
+        <div style="overflow-y:auto;padding:0 20px 20px">
+          ${!_relAcessos30dCache.length ? `
+            <div style="text-align:center;padding:32px;color:var(--text-muted)">Nenhum acesso registrado nos últimos 30 dias.</div>` : `
+            <table>
+              <thead><tr><th>Data / Hora</th><th>Irmão</th><th>Cargo</th><th>Perfil</th><th>Tipo</th></tr></thead>
+              <tbody>${linhas}</tbody>
+            </table>`}
+        </div>
+      </div>
+    </div>`);
+}
+
+function fecharRelatorioAcessos() {
+  document.getElementById('modal-rel-acessos')?.remove();
+}
+
+function imprimirRelatorioAcessos30d() {
+  const fmtDH = iso => iso
+    ? new Date(iso).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+    : '—';
+  const linhas = _relAcessos30dCache.map(r => `<tr>
+    <td>${fmtDH(r.created_at)}</td><td>${_esc(r.nome)||'—'}</td>
+    <td>${_esc(r.cargo)||'—'}</td><td>${r.perfil||'irmao'}</td>
+    <td>${r.tipo==='demo'?'Demo':'Login'}</td>
+  </tr>`).join('');
+  abrirJanelaPrint(`
+    <div class="print-header"><div class="print-loja">${_nomeImpressao()}</div></div>
+    <div class="print-rel-titulo">Relatório de Acessos — Últimos 30 dias</div>
+    <div class="print-periodo">Gerado em: ${new Date().toLocaleDateString('pt-BR')} — ${_relAcessos30dCache.length} acessos</div>
+    <table class="print-table"><thead><tr><th>Data / Hora</th><th>Irmão</th><th>Cargo</th><th>Perfil</th><th>Tipo</th></tr></thead>
+    <tbody>${linhas}</tbody></table>
+    <div class="print-rodape"><span>${_nomeImpressao()} — Secretaria</span><span>${new Date().toLocaleDateString('pt-BR')}</span></div>`);
 }
 
 async function limparLogAcessos() {
