@@ -5,6 +5,13 @@
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1B3A6B">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mestre Virtual">
 <title>Painel de Gestão — Loja Maçônica</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -16897,6 +16904,12 @@ function _setupOfflineDetection() {
   if (!navigator.onLine) banner.style.display = 'block';
 }
 _setupOfflineDetection();
+
+// ===================== PWA — SERVICE WORKER =====================
+// Registro só em https (produção); em file:// ou http local não se aplica
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('[sw]', e));
+}
 
 // ===================== TABELAS EM CARTÕES (MOBILE) =====================
 // Copia os títulos das colunas (th) para o atributo data-label de cada célula,
