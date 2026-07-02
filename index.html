@@ -2365,7 +2365,7 @@ function reRenderActive() {
   if (id==='trabalhos') renderTrabalhos(access, false);
   if (id==='minha-frequencia') renderMinhaFrequencia();
   if (id==='meu-financeiro') renderMeuFinanceiro();
-  if (id==='atas') renderAtas();
+  if (id==='atas') { renderAtas(); _reloadAtas().then(renderAtas).catch(()=>{}); }
   if (id==='relatorios') renderRelatorios();
   if (id==='configuracoes') renderConfiguracoes();
   if (id==='permissoes') { setTimeout(renderPermModulos, 30); setTimeout(renderPermFunc, 60); setTimeout(renderPermRelatorios, 90); }
@@ -5466,7 +5466,7 @@ function showPanel(id) {
   if (id==='trabalhos') renderTrabalhos(access, true);
   if (id==='minha-frequencia') renderMinhaFrequencia();
   if (id==='meu-financeiro') renderMeuFinanceiro();
-  if (id==='atas') renderAtas();
+  if (id==='atas') { renderAtas(); _reloadAtas().then(renderAtas).catch(()=>{}); }
   if (id==='relatorios') renderRelatorios();
   if (id==='configuracoes') renderConfiguracoes();
   if (id==='permissoes') { setTimeout(renderPermModulos, 30); setTimeout(renderPermFunc, 60); setTimeout(renderPermRelatorios, 90); }
@@ -11780,11 +11780,14 @@ async function salvarAta() {
     conteudo: texto || null,
     arquivo_url,
     data: hoje
-  });
+  }).select();
   if (res.error) { toast('Erro ao salvar: ' + res.error.message); return; }
   toast('Ata salva com sucesso ✦');
   fecharModal();
-  await renderAtas();
+  // Atualização otimista
+  if (res.data?.[0]) (DATA.atas = DATA.atas || []).unshift(res.data[0]);
+  renderAtas();
+  _reloadAtas().then(renderAtas).catch(()=>{});
   } catch(e) {
     console.error("[salvarAta]", e);
     toast("❌ Erro inesperado. Tente novamente.");
@@ -11916,7 +11919,11 @@ async function confirmarEditarAta(ataId, arquivoAtual) {
   if (res.error) { toast('Erro ao salvar: ' + res.error.message); return; }
   toast('Ata atualizada com sucesso ✦');
   fecharModal();
-  await renderAtas();
+  // Atualização otimista
+  const ataEd = (DATA.atas || []).find(a => a.id === ataId);
+  if (ataEd) Object.assign(ataEd, { sessao_id: sessao_id || null, titulo: titulo || null, conteudo: conteudo || null, arquivo_url });
+  renderAtas();
+  _reloadAtas().then(renderAtas).catch(()=>{});
   } catch(e) {
     console.error('[confirmarEditarAta]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -11939,9 +11946,10 @@ function verAta(conteudo, data, titulo) {
 }
 
 async function renderAtas() {
-  const res = await sb.from('atas').select('*').order('criado_em', {ascending:false});
-  if (res.error) { console.error(res.error); toast('❌ Erro ao carregar atas: ' + res.error.message); return; }
-  const atas = res.data || [];
+  // Renderiza de DATA.atas (atualização otimista) — a ressincronização com o
+  // servidor é feita por quem chama (abertura do painel / 2º plano pós-escrita)
+  const atas = [...(DATA.atas || [])]
+    .sort((a,b) => (b.criado_em || b.data || '').localeCompare(a.criado_em || a.data || ''));
   const hoje = new Date().toISOString().split('T')[0];
   const proxSessoes = DATA.sessoes.filter(s => s.data >= hoje).sort((a,b)=>a.data.localeCompare(b.data)).slice(0,5);
   const canEdit = currentRole === 'secretario' || currentRole === 'veneravel' || currentRole === 'admin';
@@ -12021,7 +12029,10 @@ async function excluirAta(id, titulo) {
   const res = await sb.from('atas').delete().eq('id', id);
   if (res.error) { toast('Erro: ' + res.error.message); return; }
   toast('Ata excluída ✦');
-  await renderAtas();
+  // Atualização otimista
+  DATA.atas = (DATA.atas || []).filter(a => a.id !== id);
+  renderAtas();
+  _reloadAtas().then(renderAtas).catch(()=>{});
   } catch(e) {
     console.error('[excluirAta]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -13652,9 +13663,13 @@ async function submeterTrabalho() {
 
   toast('✅ Trabalho enviado! Aparece em "Meus Trabalhos" enquanto aguarda aprovação.');
   fecharModal();
-  await _recarregarTrabalhos();
+  // Atualização otimista (o caminho de fallback aparece na ressincronização)
+  if (novoTrab?.id) DATA.trabalhos.unshift({ ...reg, id: novoTrab.id });
   await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false);
   ativarAbaTrabalhos('meus');
+  _recarregarTrabalhos()
+    .then(async () => { await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false); ativarAbaTrabalhos('meus'); })
+    .catch(() => {});
   } catch(e) {
     console.error('[submeterTrabalho]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -13674,9 +13689,14 @@ async function reenviarTrabalho(id) {
   const {error} = await sb.from('trabalhos').update(upd).eq('id',id);
   if (_sbErr('reenviarTrabalho', error)) return;
   toast('✅ Reenviado! O Vigilante receberá para nova avaliação.');
-  await _recarregarTrabalhos();
+  // Atualização otimista
+  const tRe = DATA.trabalhos.find(t => t.id === id);
+  if (tRe) Object.assign(tRe, upd);
   await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false);
   ativarAbaTrabalhos('meus');
+  _recarregarTrabalhos()
+    .then(async () => { await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false); ativarAbaTrabalhos('meus'); })
+    .catch(() => {});
 }
 
 async function aprovarTrabalho(id, grauTrab) {
@@ -13703,11 +13723,16 @@ async function aprovarTrabalho(id, grauTrab) {
 
   if(error) {console.error('aprovarTrabalho:', error); toast('❌ '+error.message); return;}
 
-  await _recarregarTrabalhos();
   toast(`✅ Aprovado! Visível para ${_GL(vis)}${vis>0?' e acima':''}.`);
-
+  // Atualização otimista
+  const tAp = DATA.trabalhos.find(t => t.id === id);
+  if (tAp) Object.assign(tAp, { status:'aprovado', grau_trabalho:vis, grau_visibilidade:vis,
+    observacoes:null, feedback_texto:null, feedback_autor:eu.nome, feedback_data:new Date().toISOString() });
   await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false);
   ativarAbaTrabalhos('gestao');
+  _recarregarTrabalhos()
+    .then(async () => { await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false); ativarAbaTrabalhos('gestao'); })
+    .catch(() => {});
   } catch(e) {
     console.error('[aprovarTrabalho]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -13728,11 +13753,16 @@ async function pedirRevisao(id, motivoExterno) {
 
   if(error) {console.error('pedirRevisao:', error); toast('❌ '+error.message); return;}
 
-  await _recarregarTrabalhos();
   toast('🔄 Pedido de revisão enviado. O autor será notificado ao abrir o sistema.');
-
+  // Atualização otimista
+  const tRev = DATA.trabalhos.find(t => t.id === id);
+  if (tRev) Object.assign(tRev, { status:'ajuste', observacoes:obs, feedback_texto:obs,
+    feedback_autor:eu.nome, feedback_data:new Date().toISOString() });
   await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false);
   ativarAbaTrabalhos('gestao');
+  _recarregarTrabalhos()
+    .then(async () => { await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false); ativarAbaTrabalhos('gestao'); })
+    .catch(() => {});
 }
 
 async function excluirTrabalho(id, titulo) {
@@ -13746,8 +13776,12 @@ async function excluirTrabalho(id, titulo) {
   const {error} = await sb.from('trabalhos').delete().eq('id',id);
   if (_sbErr('excluirTrabalho', error)) return;
   toast('🗑️ Trabalho excluído');
-  await _recarregarTrabalhos();
+  // Atualização otimista
+  DATA.trabalhos = DATA.trabalhos.filter(t => t.id !== id);
   await renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false);
+  _recarregarTrabalhos()
+    .then(() => renderTrabalhos(ROLES[currentRole].access['trabalhos']||'full', false))
+    .catch(() => {});
   } catch(e) {
     console.error('[excluirTrabalho]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -14057,16 +14091,23 @@ async function salvarLegislacao(id) {
   const dados = { titulo, categoria, ano, url_arquivo, url_externa };
   let res;
   if (id && id !== '') res = await sb.from('legislacao').update(dados).eq('id', id);
-  else                  res = await sb.from('legislacao').insert(dados);
+  else                  res = await sb.from('legislacao').insert(dados).select();
 
   if (res.error) { toast('❌ Erro ao salvar: ' + res.error.message); return; }
 
   toast('✅ Documento salvo com sucesso!');
   fecharModal();
-  const { data, error: errLeg } = await sb.from('legislacao').select('*').order('ano', { ascending: false });
-  if (errLeg) { console.error(errLeg); toast('❌ Erro ao recarregar legislação: ' + errLeg.message); return; }
-  DATA.legislacao = data || [];
+  // Atualização otimista: refletir na tela na hora; ressincronizar em 2º plano
+  if (id && id !== '') {
+    const docEd = (DATA.legislacao || []).find(x => x.id === id);
+    if (docEd) Object.assign(docEd, dados);
+  } else if (res.data?.[0]) {
+    (DATA.legislacao = DATA.legislacao || []).unshift(res.data[0]);
+  }
   renderLegislacao(ROLES[currentRole].access['legislacao'] || 'read');
+  _reloadLegislacao()
+    .then(() => renderLegislacao(ROLES[currentRole].access['legislacao'] || 'read'))
+    .catch(() => {});
   } catch(e) {
     console.error("[salvarLegislacao]", e);
     toast("❌ Erro inesperado. Tente novamente.");
@@ -14143,10 +14184,11 @@ function _parseComissoes(rows) {
   }));
 }
 
-async function renderComissoes(access) {
+async function renderComissoes(access, skipLoad = false) {
   if (access === 'none') { document.getElementById('comissoes-content').innerHTML = accessDenied('Comissões'); return; }
   const canEdit = access === 'full';
-  await loadComissoes();
+  // skipLoad=true: renderiza direto de DATA.comissoes (atualização otimista)
+  if (!skipLoad) await loadComissoes();
   const hoje = new Date().toISOString().split('T')[0];
 
   const permanentes = DATA.comissoes.filter(c => c.tipo === 'permanente');
@@ -14506,13 +14548,23 @@ async function salvarComissao(id) {
   if (isEdit) {
     res = await sb.from('comissoes').update(comissao).eq('id', id);
   } else {
-    res = await sb.from('comissoes').insert(comissao);
+    res = await sb.from('comissoes').insert(comissao).select();
   }
 
   if (res.error) { toast('Erro ao salvar: ' + res.error.message); return; }
   toast(`✅ Comissão ${isEdit ? 'atualizada' : 'criada'}!`);
   fecharModal();
-  await renderComissoes(ROLES[currentRole].access['comissoes'] || 'full');
+  // Atualização otimista
+  if (isEdit) {
+    const cEd = (DATA.comissoes || []).find(c => c.id === id);
+    if (cEd) Object.assign(cEd, _parseComissoes([comissao])[0]);
+  } else if (res.data?.[0]) {
+    (DATA.comissoes = DATA.comissoes || []).unshift(_parseComissoes(res.data)[0]);
+  }
+  renderComissoes(ROLES[currentRole].access['comissoes'] || 'full', true);
+  loadComissoes()
+    .then(() => renderComissoes(ROLES[currentRole].access['comissoes'] || 'full', true))
+    .catch(() => {});
   } catch(e) {
     console.error("[salvarComissao]", e);
     toast("❌ Erro inesperado. Tente novamente.");
@@ -14527,7 +14579,12 @@ async function excluirComissao(id) {
   if (res.error) { toast('Erro: ' + res.error.message); return; }
   toast('🗑️ Comissão excluída');
   fecharModal();
-  await renderComissoes(ROLES[currentRole].access['comissoes'] || 'full');
+  // Atualização otimista
+  DATA.comissoes = (DATA.comissoes || []).filter(c => c.id !== id);
+  renderComissoes(ROLES[currentRole].access['comissoes'] || 'full', true);
+  loadComissoes()
+    .then(() => renderComissoes(ROLES[currentRole].access['comissoes'] || 'full', true))
+    .catch(() => {});
   } catch(e) {
     console.error("[excluirComissao]", e);
     toast("❌ Erro inesperado. Tente novamente.");
