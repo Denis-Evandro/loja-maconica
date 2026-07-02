@@ -1426,6 +1426,12 @@ input[type=range].sens-slider::-moz-range-thumb { width:14px; height:14px; borde
     <p class="wlc-subtitle">Sistema de Gestão para Lojas Maçônicas</p>
     <p class="wlc-lodge">A.R.L.S. Fraternidade Acadêmica de Peruíbe · Nº 3524 — G.O.B./SP · Rito Moderno</p>
     <button class="wlc-btn" onclick="irParaLogin()">Entrar na Loja ✦</button>
+    <div>
+      <button id="btn-instalar-app" onclick="instalarApp()"
+        style="display:none;align-items:center;gap:8px;margin-top:14px;background:transparent;border:1px solid rgba(212,168,67,0.55);color:#D4A843;border-radius:22px;padding:10px 22px;font-family:'Cinzel',serif;font-size:11px;font-weight:700;letter-spacing:0.08em;cursor:pointer">
+        📲 Instalar o aplicativo
+      </button>
+    </div>
     <p class="wlc-url">mestrevirtual.com.br</p>
   </div>
 
@@ -16909,6 +16915,47 @@ _setupOfflineDetection();
 // Registro só em https (produção); em file:// ou http local não se aplica
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('[sw]', e));
+}
+
+// ===================== PWA — BOTÃO INSTALAR =====================
+// Android/Chrome dispara beforeinstallprompt: guardamos o evento e mostramos
+// o botão na página inicial; o clique abre a caixa de instalação nativa.
+// iOS não tem esse evento: o botão aparece e mostra as instruções do Safari.
+let _instalarEvt = null;
+const _pwaJaInstalado = window.matchMedia('(display-mode: standalone)').matches
+  || window.navigator.standalone === true;
+const _ehIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _instalarEvt = e;
+  const b = document.getElementById('btn-instalar-app');
+  if (b && !_pwaJaInstalado) b.style.display = 'inline-flex';
+});
+
+window.addEventListener('appinstalled', () => {
+  const b = document.getElementById('btn-instalar-app');
+  if (b) b.style.display = 'none';
+  toast('📲 App instalado! Procure o ícone na tela inicial.');
+});
+
+if (_ehIos && !_pwaJaInstalado) {
+  const b = document.getElementById('btn-instalar-app');
+  if (b) b.style.display = 'inline-flex';
+}
+
+async function instalarApp() {
+  if (_instalarEvt) {
+    _instalarEvt.prompt();
+    try { await _instalarEvt.userChoice; } catch (_) {}
+    _instalarEvt = null;
+    return;
+  }
+  if (_ehIos) {
+    alert('Para instalar no iPhone/iPad:\n\n1. Toque no botão Compartilhar (quadrado com seta ↑) na barra do Safari\n2. Role e toque em "Adicionar à Tela de Início"\n3. Toque em "Adicionar"\n\nO ícone do Mestre Virtual aparecerá na sua tela inicial.');
+    return;
+  }
+  alert('Para instalar: toque no menu do navegador (⋮) e escolha "Instalar app" ou "Adicionar à tela inicial".');
 }
 
 // ===================== TABELAS EM CARTÕES (MOBILE) =====================
