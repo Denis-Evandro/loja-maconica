@@ -6024,11 +6024,18 @@ async function salvarMembro(dados, id=null) {
   try {
   let res;
   if (id) res = await sb.from('membros').update(dados).eq('id', id);
-  else res = await sb.from('membros').insert(dados);
+  else res = await sb.from('membros').insert(dados).select();
   if (res.error) { toast('Erro ao salvar: ' + res.error.message); return false; }
   toast('Irmão salvo com sucesso ✦');
-  await _reloadMembros();
+  // Atualização otimista: refletir na tela na hora; ressincronizar em 2º plano
+  if (id) {
+    const m = DATA.membros.find(x => x.id === id);
+    if (m) Object.assign(m, dados);
+  } else if (res.data?.[0]) {
+    DATA.membros.push(res.data[0]);
+  }
   renderMembros(ROLES[currentRole].access['membros']);
+  _reloadMembros().then(() => renderMembros(ROLES[currentRole].access['membros'])).catch(() => {});
   return true;
   } catch(e) {
     console.error("[salvarMembro]", e);
@@ -6042,8 +6049,10 @@ async function excluirMembro(id, nome) {
   const res = await sb.from('membros').delete().eq('id', id);
   if (res.error) { toast('Erro: ' + res.error.message); return; }
   toast('Membro excluído ✦');
-  await _reloadMembros();
+  // Atualização otimista
+  DATA.membros = DATA.membros.filter(m => m.id !== id);
   renderMembros(ROLES[currentRole].access['membros']);
+  _reloadMembros().then(() => renderMembros(ROLES[currentRole].access['membros'])).catch(() => {});
   } catch(e) {
     console.error("[excluirMembro]", e);
     toast("❌ Erro inesperado. Tente novamente.");
@@ -6587,8 +6596,13 @@ async function renumerarMembros() {
   }
 
   toast(erros ? `⚠️ ${erros} erros. ${membros.length - erros} renumerados.` : `✅ ${membros.length} membros renumerados!`);
-  await _reloadMembros();
+  // Atualização otimista: aplicar a numeração nova na lista local
+  membros.forEach((m, i) => {
+    const dm = DATA.membros.find(x => x.id === m.id);
+    if (dm) dm.numero_sequencial = i + 1;
+  });
   renderMembros(ROLES[currentRole].access['membros']);
+  _reloadMembros().then(() => renderMembros(ROLES[currentRole].access['membros'])).catch(() => {});
 }
 
 function renderMembros(access) {
@@ -6981,7 +6995,10 @@ function renderFrequencia(access) {
     ? `<tr><td colspan="5" style="text-align:center;padding:24px;font-style:italic;color:var(--text-muted)">Nenhuma sessão registrada.</td></tr>`
     : sessoes.slice(0,15).map(s => {
         const presS = presencas.filter(p => p.sessao_id === s.id);
-        const presentes = presS.filter(p => p.presente || p.situacao === 'presente').length;
+        // Irmãos do quadro têm membro_id; visitantes têm membro_id nulo —
+        // contar separado para não inflar a frequência (ex.: 9/9 com 8+1 visitante)
+        const presentes  = presS.filter(p => p.membro_id && (p.presente || p.situacao === 'presente')).length;
+        const visitantes = presS.filter(p => !p.membro_id && (p.presente || p.situacao === 'presente')).length;
         const total = membrosAtivos.length || 1;
         const pct = Math.round(presentes/total*100);
         return `<tr>
@@ -6989,7 +7006,7 @@ function renderFrequencia(access) {
           <td>${s.tipo||'—'}</td>
           <td>${degreeBadge(s.grau||3)}</td>
           <td>${s.descricao_local||s.local||'Templo'}</td>
-          <td>${presentes}/${total} <span style="font-size:10px;color:var(--text-muted)">(${pct}%)</span></td>
+          <td>${presentes}/${total} <span style="font-size:10px;color:var(--text-muted)">(${pct}%)</span>${visitantes ? ` <span style="font-size:10px;color:var(--gold-dark)">· 🤝 ${visitantes} visit.</span>` : ''}</td>
           <td style="display:flex;gap:4px;flex-wrap:wrap">
             ${canEdit?`<button class="btn" style="padding:3px 9px;font-size:8px" onclick="abrirModalPresenca('${s.id}','${s.data}','${s.tipo}')">✓ Pres.</button>
             <button class="btn" style="padding:3px 9px;font-size:8px" onclick="abrirModalVisitante('${s.id}')">+ Visit.</button>`:''}
@@ -7719,8 +7736,9 @@ async function abrirModalPresenca(sessaoId, dataSessao, tipoSessao) {
     </tr>`;
   }).join('');
 
-  const presentes = presExist.filter(p=>p.presente||p.situacao==='presente'||(p.situacao==='abonada'||p.situacao==='justificada')).length;
-  const abonadas  = presExist.filter(p=>(p.situacao==='abonada'||p.situacao==='justificada')).length;
+  // Contar apenas irmãos do quadro (membro_id) — visitantes não entram aqui
+  const presentes = presExist.filter(p=>p.membro_id&&(p.presente||p.situacao==='presente'||(p.situacao==='abonada'||p.situacao==='justificada'))).length;
+  const abonadas  = presExist.filter(p=>p.membro_id&&(p.situacao==='abonada'||p.situacao==='justificada')).length;
 
   document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px">
@@ -7832,8 +7850,13 @@ async function confirmarPresencas(sessaoId) {
 
   toast('Presenças salvas ✦');
   fecharModal();
-  await _reloadPresencas();
+  // Atualização otimista: substituir as presenças locais desta sessão
+  // (mantém as linhas de visitantes, que têm membro_id nulo)
+  DATA.presencas = (DATA.presencas || [])
+    .filter(p => !(p.sessao_id === sessaoId && p.membro_id));
+  DATA.presencas.push(...upserts);
   renderFrequencia(ROLES[currentRole].access['frequencia']);
+  _reloadPresencas().then(() => renderFrequencia(ROLES[currentRole].access['frequencia'])).catch(() => {});
   } catch(e) {
     console.error("[confirmarPresencas]", e);
     toast("❌ Erro inesperado. Tente novamente.");
@@ -8002,8 +8025,13 @@ async function enviarConviteMembro(membroId, email, nomeMemb) {
     } else {
       toast(`✅ Convite enviado para ${email}!`);
     }
-    await _reloadMembros();
+    // Atualização otimista: o edge function grava login_status='convite_enviado'
+    const mConv = DATA.membros.find(m => m.email === email);
+    if (mConv && (!mConv.login_status || mConv.login_status === 'sem_login')) {
+      mConv.login_status = 'convite_enviado';
+    }
     renderMembros(ROLES[currentRole].access['membros']);
+    _reloadMembros().then(() => renderMembros(ROLES[currentRole].access['membros'])).catch(() => {});
   } catch(e) {
     console.error('[enviarConviteMembro] EXCEÇÃO:', e);
     toast('❌ Erro: ' + (e?.message || e));
@@ -8049,8 +8077,12 @@ async function enviarConvitesTodos() {
   }
 
   toast(`✅ ${enviados} convite(s) enviados!`);
-  await _reloadMembros();
+  // Atualização otimista: marcar localmente quem recebeu convite
+  semLogin.forEach(m => {
+    if (!m.login_status || m.login_status === 'sem_login') m.login_status = 'convite_enviado';
+  });
   renderMembros(ROLES[currentRole].access['membros']);
+  _reloadMembros().then(() => renderMembros(ROLES[currentRole].access['membros'])).catch(() => {});
 }
 
 
@@ -8108,8 +8140,11 @@ async function salvarVinculacaoLogin(membroId) {
 
   toast('✅ E-mail de login atualizado! Quando o irmão criar a conta com este e-mail, será vinculado automaticamente.');
   fecharModal();
-  await _reloadMembros();
+  // Atualização otimista
+  const mVinc = DATA.membros.find(m => m.id === membroId);
+  if (mVinc) Object.assign(mVinc, { email, login_status: 'ativo' });
   renderMembros(ROLES[currentRole].access['membros']);
+  _reloadMembros().then(() => renderMembros(ROLES[currentRole].access['membros'])).catch(() => {});
 }
 
 // ── Irmão editar o PRÓPRIO cadastro ─────────────────────────
@@ -8287,9 +8322,12 @@ async function aprovarEdicao(solId) {
   if (errAprovar) { console.error(errAprovar); toast('❌ Erro ao aprovar solicitação: ' + errAprovar.message); return; }
 
   toast('✅ Alterações aprovadas e aplicadas!');
-  await _reloadMembros();
+  // Atualização otimista: aplicar as mudanças aprovadas no cadastro local
+  const mSol = DATA.membros.find(x => x.id === sol.membro_id);
+  if (mSol) Object.assign(mSol, sol.dados_novos);
   const el = document.getElementById('sol-edicao-container');
   if (el) renderSolicitacoesEdicao(el);
+  _reloadMembros().catch(() => {});
 }
 
 async function rejeitarEdicao(solId) {
@@ -8478,15 +8516,17 @@ async function salvarVisitante(sessaoId) {
     presente: true,
     situacao: 'presente',
     justificativa: `VISITANTE | Nome: ${nome} | Loja: ${loja} | CIM: ${cim||'—'}${cargo?' | Cargo: '+cargo:''}${telefone?' | Tel: '+telefone:''}${emailVis?' | Email: '+emailVis:''}`
-  });
+  }).select();
   if (res.error) { toast('Erro: ' + res.error.message); return; }
   toast('Visitante registrado ✦');
   // Guardar dados ANTES de fechar modal e recarregar
   window._certAutoVis    = { nome, loja, cim: cim||'', cargo: cargo||'', potencia:'', grau:'' };
   window._certAutoSessao = DATA.sessoes.find(s => s.id === sessaoId) || { id: sessaoId, data: '', tipo: '' };
   fecharModal();
-  await _reloadPresencas();
+  // Atualização otimista
+  if (res.data?.[0]) DATA.presencas.push(res.data[0]);
   renderFrequencia(ROLES[currentRole].access['frequencia']);
+  _reloadPresencas().then(() => renderFrequencia(ROLES[currentRole].access['frequencia'])).catch(() => {});
   // Mostrar banner automático APÓS o carregamento (500ms para o DOM estabilizar)
   setTimeout(() => _ofertaCertificadoAuto(window._certAutoVis, window._certAutoSessao, sessaoId), 500);
   } catch(e) {
@@ -11198,8 +11238,11 @@ async function salvarEdicaoSessao(id) {
   if (_sbErr('comissao', res.error)) return;
   toast('Sessão atualizada ✦');
   fecharModal();
-  await _reloadSessoes();
+  // Atualização otimista
+  const sEd = DATA.sessoes.find(x => x.id === id);
+  if (sEd) Object.assign(sEd, { data, tipo, grau, descricao_local });
   renderFrequencia(ROLES[currentRole].access['frequencia']);
+  _reloadSessoes().then(() => renderFrequencia(ROLES[currentRole].access['frequencia'])).catch(() => {});
   } catch(e) {
     console.error('[salvarEdicaoSessao]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -11215,8 +11258,12 @@ async function excluirSessao(id, tipo) {
   if (_sbErr('comissao', res.error)) return;
   toast('Sessão excluída ✦');
   fecharModal();
-  await Promise.all([_reloadSessoes(), _reloadPresencas()]);
+  // Atualização otimista: remover sessão e presenças locais
+  DATA.sessoes   = DATA.sessoes.filter(s => s.id !== id);
+  DATA.presencas = DATA.presencas.filter(p => p.sessao_id !== id);
   renderFrequencia(ROLES[currentRole].access['frequencia']);
+  Promise.all([_reloadSessoes(), _reloadPresencas()])
+    .then(() => renderFrequencia(ROLES[currentRole].access['frequencia'])).catch(() => {});
   } catch(e) {
     console.error('[excluirSessao]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -11286,8 +11333,11 @@ async function salvarEdicaoEvento(id) {
   if (_sbErr('comissao', res.error)) return;
   toast('Evento atualizado ✦');
   fecharModal();
-  await _reloadEventos();
+  // Atualização otimista
+  const evEd = DATA.eventos.find(x => x.id === id);
+  if (evEd) Object.assign(evEd, { titulo, descricao: titulo, data, hora, tipo, grau, local });
   renderEventos(ROLES[currentRole].access['eventos']);
+  _reloadEventos().then(() => renderEventos(ROLES[currentRole].access['eventos'])).catch(() => {});
   } catch(e) {
     console.error('[salvarEdicaoEvento]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -11301,8 +11351,10 @@ async function excluirEvento(id, titulo) {
   if (_sbErr('comissao', res.error)) return;
   toast('Evento excluído ✦');
   fecharModal();
-  await _reloadEventos();
+  // Atualização otimista
+  DATA.eventos = DATA.eventos.filter(e => e.id !== id);
   renderEventos(ROLES[currentRole].access['eventos']);
+  _reloadEventos().then(() => renderEventos(ROLES[currentRole].access['eventos'])).catch(() => {});
   } catch(e) {
     console.error('[excluirEvento]', e);
     toast('❌ Erro inesperado. Tente novamente.');
@@ -11337,8 +11389,10 @@ async function salvarEvento() {
       tipo: 'social', // único valor aceito pela constraint que serve para convites
       grau,
       local
-    });
+    }).select();
     if (res.error) { toast('Erro ao registrar convite: ' + res.error.message); return; }
+    // Atualização otimista
+    if (res.data?.[0]) DATA.eventos.unshift(res.data[0]);
     toast('✉️ Convite registrado · Aparecerá em Próximos Eventos');
 
   } else {
@@ -11364,7 +11418,7 @@ async function salvarEvento() {
       // Criar presenças automáticas
       const membrosAtivos = DATA.membros.filter(m=>m.status==='ativo'||m.status==='iniciado');
       if (membrosAtivos.length) {
-        const resP = await sb.from('presencas').insert(membrosAtivos.map(m=>({sessao_id:sessaoId,membro_id:m.id,situacao:'ausente',presente:false})));
+        const resP = await sb.from('presencas').insert(membrosAtivos.map(m=>({sessao_id:sessaoId,membro_id:m.id,situacao:'ausente',presente:false}))).select();
         if (!resP.error && resP.data) DATA.presencas.push(...resP.data);
       }
       // Criar ata vazia vinculada
@@ -11374,8 +11428,11 @@ async function salvarEvento() {
     toast('🏛️ Sessão criada ✦ · Frequência e Ata abertas automaticamente');
   }
 
-  await Promise.all([_reloadEventos(), _reloadSessoes(), _reloadPresencas(), _reloadAtas()]);
+  // Atualização otimista: DATA já foi mutado acima (evento/sessão/presenças);
+  // renderizar na hora e ressincronizar em 2º plano
   renderEventos(ROLES[currentRole].access['eventos']);
+  Promise.all([_reloadEventos(), _reloadSessoes(), _reloadPresencas(), _reloadAtas()])
+    .then(() => renderEventos(ROLES[currentRole].access['eventos'])).catch(() => {});
   } catch(e) {
     console.error("[salvarEvento]", e);
     toast("❌ Erro inesperado. Tente novamente.");
