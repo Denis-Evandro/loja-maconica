@@ -4257,9 +4257,15 @@ async function _concVincular(extId, financaId) {
     });
     if (error) throw error;
     toast('✅ Conciliado');
-    await Promise.all([_concCarregarLista(), _reloadFinancas()]);
+    // Atualização otimista: linha sai do filtro atual; lançamento vira pago
+    _concExtratos = _concExtratos.filter(e => e.id !== extId);
+    const fin = (DATA.financas || []).find(f => f.id === financaId);
+    if (fin) fin.status = 'pago';
     _concSelId = null;
     renderConciliarOfx();
+    // Ressincronizar em 2º plano
+    Promise.all([_concCarregarLista(), _reloadFinancas()])
+      .then(() => renderConciliarOfx()).catch(() => {});
   } catch (e) { toast('❌ ' + (e?.message || e?.code || 'falha ao vincular')); }
 }
 
@@ -4272,9 +4278,11 @@ async function _concIgnorar(extId) {
     });
     if (error) throw error;
     toast('Linha ignorada');
-    await _concCarregarLista();
+    // Atualização otimista: linha sai do filtro atual
+    _concExtratos = _concExtratos.filter(e => e.id !== extId);
     _concSelId = null;
     renderConciliarOfx();
+    _concCarregarLista().then(() => renderConciliarOfx()).catch(() => {});
   } catch (e) { toast('❌ ' + (e?.message || e?.code || 'falha ao ignorar')); }
 }
 
@@ -4289,9 +4297,16 @@ async function _concDesconciliar(extId) {
     });
     if (error) throw error;
     toast('↩️ Conciliação desfeita');
-    await Promise.all([_concCarregarLista(), _reloadFinancas()]);
+    // Atualização otimista: linha volta a pendente (sai do filtro conciliado);
+    // lançamento vinculado volta a aberto
+    const ext = _concExtratos.find(e => e.id === extId);
+    const fin = ext?.financa_id ? (DATA.financas || []).find(f => f.id === ext.financa_id) : null;
+    if (fin) fin.status = 'aberto';
+    _concExtratos = _concExtratos.filter(e => e.id !== extId);
     _concSelId = null;
     renderConciliarOfx();
+    Promise.all([_concCarregarLista(), _reloadFinancas()])
+      .then(() => renderConciliarOfx()).catch(() => {});
   } catch (e) { toast('❌ ' + (e?.message || e?.code || 'falha ao desconciliar')); }
 }
 
@@ -4301,9 +4316,11 @@ async function _concReabrir(extId) {
     const { error } = await sb.rpc('reabrir_extrato', { p_extrato_id: extId });
     if (error) throw error;
     toast('↩️ Linha reaberta');
-    await _concCarregarLista();
+    // Atualização otimista: linha volta a pendente (sai do filtro ignorado)
+    _concExtratos = _concExtratos.filter(e => e.id !== extId);
     _concSelId = null;
     renderConciliarOfx();
+    _concCarregarLista().then(() => renderConciliarOfx()).catch(() => {});
   } catch (e) { toast('❌ ' + (e?.message || e?.code || 'falha ao reabrir')); }
 }
 
@@ -4453,9 +4470,13 @@ async function _concSalvarCriarLancamento(extId) {
     if (error) throw error;
     toast('✅ Lançamento criado e conciliado');
     fecharModal();
-    await Promise.all([_concCarregarLista(), _reloadFinancas()]);
+    // Atualização otimista: linha sai do filtro pendente; o lançamento novo
+    // (criado no servidor) chega na ressincronização em 2º plano
+    _concExtratos = _concExtratos.filter(e => e.id !== extId);
     _concSelId = null;
     renderConciliarOfx();
+    Promise.all([_concCarregarLista(), _reloadFinancas()])
+      .then(() => renderConciliarOfx()).catch(() => {});
   } catch (e) { toast('❌ ' + (e?.message || e?.code || 'falha ao criar')); }
 }
 
@@ -10482,10 +10503,23 @@ async function confirmarFechamentoMes(ano, mes, mesNome, saldoInicial, receitas,
       p_despesas: despesas, p_saldo_final: saldoFinal,
     });
     if (error) throw error;
-    await _reloadFechamentos();
     fecharModal();
     toast('📦 Mês fechado e registrado com sucesso!');
+    // Atualização otimista: registrar o fechamento localmente; a versão
+    // definitiva do servidor chega na ressincronização em 2º plano
+    const anoN = parseInt(ano), mesN = parseInt(mes);
+    if (!(DATA.fechamentos_mensais || []).some(f => f.ano === anoN && f.mes === mesN)) {
+      DATA.fechamentos_mensais = DATA.fechamentos_mensais || [];
+      DATA.fechamentos_mensais.unshift({
+        ano: anoN, mes: mesN, observacao: '',
+        saldo_inicial: saldoInicial, receitas, despesas, saldo_final: saldoFinal,
+        fechado_em: new Date().toISOString(),
+      });
+    }
     renderFinancas(ROLES[currentRole].access['financas'] || 'full');
+    _reloadFechamentos()
+      .then(() => renderFinancas(ROLES[currentRole].access['financas'] || 'full'))
+      .catch(() => {});
   } catch (e) { toast('❌ ' + (e?.message || e?.code || 'falha ao fechar mês')); }
 }
 // Reabrir mês (somente Admin no servidor; botão exibido só para admin).
@@ -10494,9 +10528,15 @@ async function reabrirMes(ano, mes, mesNome) {
   try {
     const { error } = await sb.rpc('reabrir_mes', { p_ano: ano, p_mes: mes });
     if (error) throw error;
-    await _reloadFechamentos();
     toast('🔓 Mês reaberto');
+    // Atualização otimista: remover o fechamento localmente e ressincronizar
+    const anoN = parseInt(ano), mesN = parseInt(mes);
+    DATA.fechamentos_mensais = (DATA.fechamentos_mensais || [])
+      .filter(f => !(f.ano === anoN && f.mes === mesN));
     renderFinancas(ROLES[currentRole].access['financas'] || 'full');
+    _reloadFechamentos()
+      .then(() => renderFinancas(ROLES[currentRole].access['financas'] || 'full'))
+      .catch(() => {});
   } catch (e) { toast('❌ ' + (e?.message || e?.code || 'falha ao reabrir')); }
 }
 
