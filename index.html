@@ -3186,11 +3186,13 @@ _aplicarDadosLoja();
 // _aplicarPermRelatorios é chamada após login (quando PERM_REL já está definida)
 
 // ─── Nome completo da loja para impressão ────────────────────────
-function _nomeImpressao() {
+function _nomeImpressaoRaw() {
   const d = _getDadosLoja();
   if (d.nome) return d.nome + (d.numero ? ' Nº ' + d.numero : '');
   return '${_nomeImpressao()}';
 }
+// Versão escapada — segura para interpolar direto em HTML (print/relatórios)
+function _nomeImpressao() { return _esc(_nomeImpressaoRaw()); }
 
 
 // ===================== NAV =====================
@@ -5104,36 +5106,36 @@ function renderConfigLoja() {
 
         <!-- Dados da loja -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div>${lb('Nome da Loja *')}<input id="loja-nome" ${inp} value="${d.nome||''}"></div>
-          <div>${lb('Número da Loja')}<input id="loja-numero" ${inp} value="${d.numero||''}" placeholder="ex: 3524"></div>
+          <div>${lb('Nome da Loja *')}<input id="loja-nome" ${inp} value="${_esc(d.nome)||''}"></div>
+          <div>${lb('Número da Loja')}<input id="loja-numero" ${inp} value="${_esc(d.numero)||''}" placeholder="ex: 3524"></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div>${lb('Potência / Grande Loja')}<input id="loja-potencia" ${inp} value="${d.potencia||''}" placeholder="ex: GOB · Grande Oriente do Brasil"></div>
-          <div>${lb('Oriente (Cidade/Estado)')}<input id="loja-oriente" ${inp} value="${d.oriente||''}" placeholder="ex: Peruíbe — SP"></div>
+          <div>${lb('Potência / Grande Loja')}<input id="loja-potencia" ${inp} value="${_esc(d.potencia)||''}" placeholder="ex: GOB · Grande Oriente do Brasil"></div>
+          <div>${lb('Oriente (Cidade/Estado)')}<input id="loja-oriente" ${inp} value="${_esc(d.oriente)||''}" placeholder="ex: Peruíbe — SP"></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div>${lb('CNPJ')}<input id="loja-cnpj" ${inp} value="${d.cnpj||''}" placeholder="ex: 00.000.000/0001-00"></div>
+          <div>${lb('CNPJ')}<input id="loja-cnpj" ${inp} value="${_esc(d.cnpj)||''}" placeholder="ex: 00.000.000/0001-00"></div>
           <div>${lb('Data de Fundação')}<input id="loja-fundacao" type="date" ${inp} value="${d.fundacao||''}"></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div>${lb('E-mail da Loja')}<input id="loja-email" type="email" ${inp} value="${d.email||''}" placeholder="ex: secretaria@loja.com.br"></div>
-          <div>${lb('Telefone')}<input id="loja-telefone" ${inp} value="${d.telefone||''}" placeholder="ex: (13) 99999-9999"></div>
+          <div>${lb('E-mail da Loja')}<input id="loja-email" type="email" ${inp} value="${_esc(d.email)||''}" placeholder="ex: secretaria@loja.com.br"></div>
+          <div>${lb('Telefone')}<input id="loja-telefone" ${inp} value="${_esc(d.telefone)||''}" placeholder="ex: (13) 99999-9999"></div>
         </div>
-        <div style="margin-bottom:14px">${lb('Endereço do Templo')}<input id="loja-endereco" ${inp} value="${d.endereco||''}" placeholder="Rua, número, bairro, cidade — SP"></div>
+        <div style="margin-bottom:14px">${lb('Endereço do Templo')}<input id="loja-endereco" ${inp} value="${_esc(d.endereco)||''}" placeholder="Rua, número, bairro, cidade — SP"></div>
 
         <!-- Dados financeiros para cobrança -->
         <div style="margin-top:6px;margin-bottom:8px;padding-top:16px;border-top:1px solid var(--border)">
           <div class="fc" style="font-size:10px;font-weight:700;letter-spacing:0.12em;color:var(--navy);margin-bottom:12px">💳 DADOS FINANCEIROS PARA COBRANÇA</div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div>${lb('Banco / Instituição')}<input id="loja-banco" ${inp} value="${d.banco||''}" placeholder="ex: Banco do Brasil · Código 001"></div>
-          <div>${lb('Agência')}<input id="loja-agencia" ${inp} value="${d.agencia||''}" placeholder="ex: 1234-5"></div>
+          <div>${lb('Banco / Instituição')}<input id="loja-banco" ${inp} value="${_esc(d.banco)||''}" placeholder="ex: Banco do Brasil · Código 001"></div>
+          <div>${lb('Agência')}<input id="loja-agencia" ${inp} value="${_esc(d.agencia)||''}" placeholder="ex: 1234-5"></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div>${lb('Conta Bancária')}<input id="loja-conta" ${inp} value="${d.conta||''}" placeholder="ex: 12345-6"></div>
-          <div>${lb('Chave PIX')}<input id="loja-pix" ${inp} value="${d.pix||''}" placeholder="ex: CNPJ, celular ou e-mail"></div>
+          <div>${lb('Conta Bancária')}<input id="loja-conta" ${inp} value="${_esc(d.conta)||''}" placeholder="ex: 12345-6"></div>
+          <div>${lb('Chave PIX')}<input id="loja-pix" ${inp} value="${_esc(d.pix)||''}" placeholder="ex: CNPJ, celular ou e-mail"></div>
         </div>
-        <div style="margin-bottom:14px">${lb('Favorecido (nome no PIX)')}<input id="loja-favorecido" ${inp} value="${d.favorecido||''}" placeholder="Nome que aparece no recibo do PIX"></div>
+        <div style="margin-bottom:14px">${lb('Favorecido (nome no PIX)')}<input id="loja-favorecido" ${inp} value="${_esc(d.favorecido)||''}" placeholder="Nome que aparece no recibo do PIX"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
           <div>${lb('Dia de Vencimento da Mensalidade')}
             <input id="loja-vencimento" type="number" min="1" max="31" ${inp} value="${d.vencimento||10}" placeholder="ex: 10">
@@ -5142,7 +5144,7 @@ function renderConfigLoja() {
               <strong>Padrão:</strong> dia 10. Altere conforme o estatuto da loja.
             </div>
           </div>
-          <div>${lb('Dia e Hora das Sessões')}<input id="loja-sessoes" ${inp} value="${d.sessoes||''}" placeholder="ex: 1ª e 3ª quinta-feira do mês às 20h"></div>
+          <div>${lb('Dia e Hora das Sessões')}<input id="loja-sessoes" ${inp} value="${_esc(d.sessoes)||''}" placeholder="ex: 1ª e 3ª quinta-feira do mês às 20h"></div>
         </div>
       </div>
     </div>`;
@@ -5695,7 +5697,7 @@ async function renderDashboardIrmao(el) {
               </div>
               <div>
                 <div style="font-size:13px;font-weight:700;font-family:'Cormorant Garamond',serif;color:var(--text)">${s.tipo||'Sessão'}</div>
-                <div style="font-size:11px;color:var(--text-muted)">📍 ${s.descricao_local||'Templo'}</div>
+                <div style="font-size:11px;color:var(--text-muted)">📍 ${_esc(s.descricao_local)||'Templo'}</div>
               </div>
               <div style="margin-left:auto"><span style="color:var(--green);font-size:16px">✓</span></div>
             </div>`).join('')}
@@ -5989,8 +5991,8 @@ async function renderDashboard() {
                 <div class="fc" style="font-size:28px;font-weight:700;line-height:1;color:#ffffff">${diaN}</div>
               </div>
               <div style="flex:1;padding:10px 18px;font-family:'Cormorant Garamond',serif;border-left:3px solid var(--border-mid)">
-                <div style="font-size:16px;font-weight:700;color:var(--text)">${e.titulo}${e.subtitulo&&e.subtitulo!==e.titulo?` <span style="font-size:11px;color:var(--text-muted);font-weight:400">— ${e.subtitulo}</span>`:''}</div>
-                ${e.local?`<div style="font-size:11px;color:var(--text-muted);margin-top:2px">📍 ${e.local}</div>`:''}
+                <div style="font-size:16px;font-weight:700;color:var(--text)">${_esc(e.titulo)}${e.subtitulo&&e.subtitulo!==e.titulo?` <span style="font-size:11px;color:var(--text-muted);font-weight:400">— ${_esc(e.subtitulo)}</span>`:''}</div>
+                ${e.local?`<div style="font-size:11px;color:var(--text-muted);margin-top:2px">📍 ${_esc(e.local)}</div>`:''}
               </div>
               <div style="padding:0 14px;flex-shrink:0">
                 <span class="fc" style="font-size:8px;font-weight:700;padding:3px 8px;border-radius:3px;background:${e.isConvite?'rgba(212,168,67,0.15)':'rgba(27,58,107,0.08)'};border:1px solid ${e.isConvite?'rgba(212,168,67,0.4)':'rgba(27,58,107,0.2)'};color:${e.isConvite?'var(--gold-dark)':'var(--navy)'}">${e.isConvite?'✉️ Convite':'🏛️ Sessão'}</span>
@@ -6023,7 +6025,7 @@ async function renderDashboard() {
                 </div>
                 <!-- Nome e posição -->
                 <div style="flex:1;padding:10px 18px;font-family:'Cormorant Garamond',serif;border-left:3px solid rgba(212,168,67,0.3)">
-                  <span style="font-size:18px;font-weight:700;color:var(--text)">${a.nome}</span>
+                  <span style="font-size:18px;font-weight:700;color:var(--text)">${_esc(a.nome)}</span>
                   <span style="font-size:13px;color:var(--text-muted);margin-left:12px">${a.tipo}</span>
                 </div>
                 ${isMembro ? `<div style="padding:0 16px;flex-shrink:0"><span class="badge b-active" style="font-size:9px">🏛️ Membro</span></div>` : `<div style="padding:0 16px;flex-shrink:0"><span class="badge" style="font-size:9px;color:var(--gold-dark);border-color:rgba(184,134,11,0.3)">👨‍👩‍👧 Familiar</span></div>`}
@@ -6360,7 +6362,7 @@ function renderHistoricoLocal() {
   return `<table style="width:100%"><thead><tr><th style="width:110px">Data</th><th>Histórico</th><th style="width:70px"></th></tr></thead><tbody>${
     h.map((x,i)=>`<tr>
       <td>${fmtData(x.data)}</td>
-      <td style="font-size:13px">${x.titulo||x.obs||'—'}</td>
+      <td style="font-size:13px">${_esc(x.titulo)||_esc(x.obs)||'—'}</td>
       <td style="display:flex;gap:4px">
         <button class="btn" style="padding:2px 7px;font-size:9px;color:var(--navy)" onclick="editarHistorico(${i})" title="Editar">✏️</button>
         <button class="btn" style="padding:2px 7px;font-size:9px;color:var(--red)" onclick="removerHistorico(${i})" title="Excluir">✕</button>
@@ -6397,7 +6399,7 @@ function renderFamiliaresLocal() {
   const f = window._membroFamiliares||[];
   if (!f.length) return `<div style="font-style:italic;color:var(--text-muted);font-size:12px;padding:12px 0">Nenhum familiar cadastrado.</div>`;
   return `<table style="width:100%"><thead><tr><th>Parentesco</th><th>Nome</th><th>Nascimento</th><th>Telefone</th><th></th></tr></thead><tbody>${
-    f.map((x,i)=>`<tr><td>${x.grau}</td><td>${x.nome}</td><td>${fmtData(x.nascimento)}</td><td>${x.telefone||'—'}</td>
+    f.map((x,i)=>`<tr><td>${x.grau}</td><td>${_esc(x.nome)}</td><td>${fmtData(x.nascimento)}</td><td>${_esc(x.telefone)||'—'}</td>
       <td style="display:flex;gap:4px">
         <button class="btn" style="padding:2px 7px;font-size:9px;color:var(--navy)" onclick="editarFamiliar(${i})" title="Editar">✏️</button>
         <button class="btn" style="padding:2px 7px;font-size:9px;color:var(--red)" onclick="removerFamiliar(${i})" title="Excluir">✕</button>
@@ -6784,7 +6786,7 @@ function abrirFichaMembro(m) {
   const fam  = JSON.parse(m._familiares||'[]');
   const campo = (label, val) => val ? `<div style="margin-bottom:10px">
     <div class="fc" style="font-size:8px;font-weight:700;letter-spacing:0.15em;color:var(--text-muted);text-transform:uppercase;margin-bottom:2px">${label}</div>
-    <div style="font-size:13px;color:var(--text)">${val}</div>
+    <div style="font-size:13px;color:var(--text)">${_esc(val)}</div>
   </div>` : '';
 
   // ── Regra de visibilidade ──────────────────────────────────
@@ -6840,14 +6842,14 @@ function abrirFichaMembro(m) {
         <!-- Header com foto e dados principais -->
         <div style="padding:24px 28px 0;display:flex;gap:20px;align-items:flex-start">
           <div style="width:80px;height:95px;background:var(--cream);border:1px solid var(--border-mid);border-radius:4px;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center">
-            ${m.foto_url?`<img src="${m.foto_url}" style="width:100%;height:100%;object-fit:cover">`:`<svg width="36" height="44" viewBox="0 0 40 50" fill="none"><circle cx="20" cy="16" r="10" fill="#C9A84C" opacity="0.3"/><path d="M2 46c0-10 8-16 18-16s18 6 18 16" fill="#C9A84C" opacity="0.2"/></svg>`}
+            ${m.foto_url?`<img src="${_esc(m.foto_url)}" style="width:100%;height:100%;object-fit:cover">`:`<svg width="36" height="44" viewBox="0 0 40 50" fill="none"><circle cx="20" cy="16" r="10" fill="#C9A84C" opacity="0.3"/><path d="M2 46c0-10 8-16 18-16s18 6 18 16" fill="#C9A84C" opacity="0.2"/></svg>`}
           </div>
           <div style="flex:1">
-            <div class="fc" style="font-size:16px;font-weight:700;color:var(--text)">${m.nome_maconico||'—'}</div>
-            <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px">${m.nome_civil||''}</div>
+            <div class="fc" style="font-size:16px;font-weight:700;color:var(--text)">${_esc(m.nome_maconico)||'—'}</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px">${_esc(m.nome_civil)||''}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <span class="badge" style="font-size:10px">${grauLabel[m.grau]||m.grau||'—'}</span>
-              ${m.cargo?`<span class="badge b-active" style="font-size:10px">${m.cargo}</span>`:''}
+              ${m.cargo?`<span class="badge b-active" style="font-size:10px">${_esc(m.cargo)}</span>`:''}
               <span class="badge" style="font-size:10px;color:#7A4A00;background:rgba(122,74,0,0.08);border-color:#C9A84C44">${tipoLabel[m.tipo_membro||'membro']}</span>
               <span class="badge ${m.status==='ativo'?'b-active':''}" style="font-size:10px">${statusLabel[m.status||'ativo']}</span>
             </div>
@@ -6870,12 +6872,12 @@ function abrirFichaMembro(m) {
           ${verCompleto ? `
           <div id="tabpanel-historico" style="display:none">
             ${hist.length?`<table><thead><tr><th>Tipo</th><th>Título</th><th>Data</th><th>Obs.</th></tr></thead><tbody>${
-              hist.map(h=>`<tr><td>${h.tipo}</td><td>${h.titulo}</td><td>${fmtData(h.data)}</td><td style="font-size:11px;color:var(--text-muted)">${h.obs||'—'}</td></tr>`).join('')
+              hist.map(h=>`<tr><td>${_esc(h.tipo)}</td><td>${_esc(h.titulo)}</td><td>${fmtData(h.data)}</td><td style="font-size:11px;color:var(--text-muted)">${_esc(h.obs)||'—'}</td></tr>`).join('')
             }</tbody></table>` : '<div style="font-style:italic;color:var(--text-muted);font-size:13px">Nenhum registro histórico.</div>'}
           </div>
           <div id="tabpanel-familiares" style="display:none">
             ${fam.length?`<table><thead><tr><th>Parentesco</th><th>Nome</th><th>Nascimento</th><th>Telefone</th><th>E-mail</th></tr></thead><tbody>${
-              fam.map(f=>`<tr><td>${f.grau}</td><td>${f.nome}</td><td>${fmtData(f.nascimento)}</td><td>${f.telefone||'—'}</td><td>${f.email||'—'}</td></tr>`).join('')
+              fam.map(f=>`<tr><td>${f.grau}</td><td>${_esc(f.nome)}</td><td>${fmtData(f.nascimento)}</td><td>${_esc(f.telefone)||'—'}</td><td>${_esc(f.email)||'—'}</td></tr>`).join('')
             }</tbody></table>` : '<div style="font-style:italic;color:var(--text-muted);font-size:13px">Nenhum familiar cadastrado.</div>'}
           </div>` : ''}
 
@@ -7017,9 +7019,9 @@ function renderFrequencia(access) {
         const pct = Math.round(presentes/total*100);
         return `<tr>
           <td>${fmtData(s.data)}</td>
-          <td>${s.tipo||'—'}</td>
+          <td>${_esc(s.tipo)||'—'}</td>
           <td>${degreeBadge(s.grau||3)}</td>
-          <td>${s.descricao_local||s.local||'Templo'}</td>
+          <td>${_esc(s.descricao_local)||_esc(s.local)||'Templo'}</td>
           <td>${presentes}/${total} <span style="font-size:10px;color:var(--text-muted)">(${pct}%)</span>${visitantes ? ` <span style="font-size:10px;color:var(--gold-dark)">· 🤝 ${visitantes} visit.</span>` : ''}</td>
           <td style="display:flex;gap:4px;flex-wrap:wrap">
             ${canEdit?`<button class="btn" style="padding:3px 9px;font-size:8px" onclick="abrirModalPresenca('${s.id}','${s.data}','${s.tipo}')">✓ Pres.</button>
@@ -7412,7 +7414,7 @@ Que a Fraternidade Universal continue unindo todos os Maçons na busca do Bem, d
         <div style="height:3px;background:linear-gradient(90deg,#25D366,#128C7E);border-radius:8px 8px 0 0"></div>
         <div style="padding:22px 26px">
           <div class="fc" style="font-size:12px;font-weight:700;color:#128C7E;margin-bottom:4px">📱 Enviar Certificado por WhatsApp</div>
-          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:14px">Ir. ${vis.nome}</div>
+          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:14px">Ir. ${_esc(vis.nome)}</div>
           <div style="margin-bottom:12px">
             <label class="lbl-fc">Telefone do Visitante (com DDD)</label>
             <input id="cert-wa-tel" type="tel" value="${tel}" placeholder="Ex: 13999998888"
@@ -7480,7 +7482,7 @@ Oriente de ${orient}`;
         <div style="height:3px;background:linear-gradient(90deg,#1B5EA0,#2A7ACC);border-radius:8px 8px 0 0"></div>
         <div style="padding:22px 26px">
           <div class="fc" style="font-size:12px;font-weight:700;color:#1B5EA0;margin-bottom:4px">✉️ Enviar Certificado por E-mail</div>
-          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:14px">Ir. ${vis.nome}</div>
+          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:14px">Ir. ${_esc(vis.nome)}</div>
           <div style="margin-bottom:12px">
             <label class="lbl-fc">E-mail do Visitante</label>
             <input id="cert-email-addr" type="email" value="${emailVis}" placeholder="email@exemplo.com"
@@ -7552,7 +7554,7 @@ function abrirModalCertificados(sessaoId, dataSessao, tipoSessao) {
               return `
               <div style="padding:10px 14px;background:var(--cream);border:1px solid var(--border-mid);border-radius:6px">
                 <div style="margin-bottom:8px">
-                  <div class="fc" style="font-size:11px;font-weight:700;color:var(--navy)">${vis.nome}</div>
+                  <div class="fc" style="font-size:11px;font-weight:700;color:var(--navy)">${_esc(vis.nome)}</div>
                   <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${[vis.cargo, vis.loja, vis.potencia].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -7582,6 +7584,7 @@ function abrirModalCertificados(sessaoId, dataSessao, tipoSessao) {
 
 
 function verListaPresenca(sessaoId, data, tipo) {
+  const canEdit = ROLES[currentRole]?.access?.['frequencia'] === 'full';
   const membros = DATA.membros.filter(m=>m.status==='ativo'||m.status==='iniciado');
   const presencas = DATA.presencas.filter(p=>p.sessao_id===sessaoId);
   const visitantes = presencas.filter(p=>!p.membro_id&&(p.presente||p.situacao==='presente'));
@@ -7612,7 +7615,10 @@ function verListaPresenca(sessaoId, data, tipo) {
       <td class="fg" style="font-size:14px;font-weight:700;padding:7px 8px">${_esc(nome)}</td>
       <td style="font-size:12px;color:var(--text-muted);padding:7px 8px">${_esc(loja)}${cim&&cim!=='—'?' · CIM: '+_esc(cim):''}</td>
       <td colspan="2" style="padding:7px 8px">
-        ${cargo?`<span style="background:rgba(27,58,107,0.1);border:1px solid rgba(27,58,107,0.25);border-radius:20px;padding:2px 10px;font-family:'Cinzel',serif;font-size:9px;font-weight:700;letter-spacing:0.06em;color:var(--navy)">${_esc(cargo)}</span>`:''}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span>${cargo?`<span style="background:rgba(27,58,107,0.1);border:1px solid rgba(27,58,107,0.25);border-radius:20px;padding:2px 10px;font-family:'Cinzel',serif;font-size:9px;font-weight:700;letter-spacing:0.06em;color:var(--navy)">${_esc(cargo)}</span>`:''}</span>
+          ${canEdit?`<button class="btn" title="Remover visitante" onclick="excluirVisitante('${v.id}','${sessaoId}','${_esc(data)}','${_esc(tipo)}')" style="padding:3px 9px;font-size:11px;color:var(--red);border-color:rgba(139,32,32,0.3);flex-shrink:0">🗑️</button>`:''}
+        </div>
       </td>
     </tr>`;
   }).join('');
@@ -7659,6 +7665,26 @@ function verListaPresenca(sessaoId, data, tipo) {
     </div>`);
 }
 
+// Remove um visitante (linha de presença com membro_id nulo) de uma sessão.
+async function excluirVisitante(presencaId, sessaoId, data, tipo) {
+  if (ROLES[currentRole]?.access?.['frequencia'] !== 'full') { toast('⛔ Sem permissão'); return; }
+  const v = DATA.presencas.find(p => p.id === presencaId);
+  const parts = (v?.justificativa || '').replace('VISITANTE | ', '').split(' | ')
+    .reduce((acc, p) => { const [k, ...vv] = p.split(': '); acc[k?.trim()] = vv.join(': ')?.trim(); return acc; }, {});
+  const nome = parts['Nome'] || 'este visitante';
+  if (!confirm(`Remover o visitante "${nome}" desta sessão?\nEsta ação não pode ser desfeita.`)) return;
+  const res = await sb.from('presencas').delete().eq('id', presencaId);
+  if (res.error) { toast('Erro ao remover: ' + res.error.message); return; }
+  toast('Visitante removido ✦');
+  // Atualização otimista
+  DATA.presencas = DATA.presencas.filter(p => p.id !== presencaId);
+  fecharModal();
+  renderFrequencia(ROLES[currentRole].access['frequencia']);
+  _reloadPresencas().then(() => renderFrequencia(ROLES[currentRole].access['frequencia'])).catch(() => {});
+  // Reabrir a lista para o usuário ver o resultado
+  setTimeout(() => verListaPresenca(sessaoId, data, tipo), 150);
+}
+
 function imprimirListaPresenca(sessaoId, data, tipo, local) {
   const membros = DATA.membros.filter(m=>m.status==='ativo'||m.status==='iniciado');
   const presencas = DATA.presencas.filter(p=>p.sessao_id===sessaoId);
@@ -7667,14 +7693,14 @@ function imprimirListaPresenca(sessaoId, data, tipo, local) {
 
   let rows = membrosPres.map((m,i)=>`<tr>
     <td style="text-align:center">${i+1}</td>
-    <td>${m.nome_maconico}</td>
-    <td>${m.cargo||'—'}</td>
+    <td>${_esc(m.nome_maconico)}</td>
+    <td>${_esc(m.cargo)||'—'}</td>
     <td style="text-align:center">${m.grau}º</td>
   </tr>`).join('');
 
   if (visitantes.length) {
     rows += `<tr><td colspan="4" style="background:#f5f0e8;font-weight:bold;padding:6px 8px">Visitantes</td></tr>`;
-    visitantes.forEach(v=>{ rows += `<tr><td></td><td colspan="3">${(v.justificativa||'').replace('VISITANTE | ','')}</td></tr>`; });
+    visitantes.forEach(v=>{ rows += `<tr><td></td><td colspan="3">${_esc((v.justificativa||'').replace('VISITANTE | ',''))}</td></tr>`; });
   }
 
   abrirJanelaPrint(`
@@ -7730,11 +7756,11 @@ async function abrirModalPresenca(sessaoId, dataSessao, tipoSessao) {
     };
     const bgRow = sit==='presente'?'rgba(34,139,34,0.03)':sit==='abonada'?'rgba(27,94,160,0.04)':'transparent';
     return `<tr id="row-${m.id}" style="border-bottom:1px solid var(--border);background:${bgRow}">
-      <td style="padding:8px 10px;font-size:14px;font-family:'Cormorant Garamond',serif;font-weight:600">${m.nome_maconico}</td>
+      <td style="padding:8px 10px;font-size:14px;font-family:'Cormorant Garamond',serif;font-weight:600">${_esc(m.nome_maconico)}</td>
       <td style="padding:8px 10px">
         <select id="cargo-${m.id}" style="border:1px solid var(--border-mid);border-radius:3px;padding:4px 7px;font-family:'Cormorant Garamond',serif;font-size:12px;background:var(--cream);color:var(--text);width:100%">
           ${CARGOS_MASONICOS.map(c=>`<option value="${c}" ${c===cargoAtual?'selected':''}>${c}</option>`).join('')}
-          ${!CARGOS_MASONICOS.includes(cargoAtual)?`<option value="${cargoAtual}" selected>${cargoAtual}</option>`:''}
+          ${!CARGOS_MASONICOS.includes(cargoAtual)?`<option value="${_esc(cargoAtual)}" selected>${_esc(cargoAtual)}</option>`:''}
         </select>
       </td>
       <td style="padding:8px 6px;text-align:center">
@@ -8113,11 +8139,11 @@ function abrirModalVincularLogin(membroId) {
         <div style="height:3px;background:linear-gradient(90deg,var(--navy),var(--gold-dark));border-radius:8px 8px 0 0"></div>
         <div style="padding:24px 28px">
           <div class="fc" style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:4px">🔗 Vincular Login</div>
-          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:18px">${membro.nome_maconico}</div>
+          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:18px">${_esc(membro.nome_maconico)}</div>
 
           <div style="margin-bottom:14px">
             <label class="lbl-fc">E-mail do novo login</label>
-            <input id="vincular-email" type="email" value="${membro.email||''}" placeholder="email@exemplo.com"
+            <input id="vincular-email" type="email" value="${_esc(membro.email)||''}" placeholder="email@exemplo.com"
               style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-size:14px;background:var(--cream);color:var(--text)">
           </div>
 
@@ -8186,7 +8212,7 @@ async function abrirModalEdicaoPropriaConta() {
         <div style="height:3px;background:linear-gradient(90deg,var(--navy),var(--gold-dark));border-radius:8px 8px 0 0"></div>
         <div style="padding:24px 28px">
           <div class="fc" style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:4px">✏️ Editar Meu Cadastro</div>
-          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:6px">${membro.nome_maconico}</div>
+          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:6px">${_esc(membro.nome_maconico)}</div>
           <div style="font-size:11px;color:var(--gold-dark);background:rgba(212,168,67,0.07);border:1px solid rgba(212,168,67,0.25);border-radius:4px;padding:8px 12px;margin-bottom:18px">
             ⚠️ As alterações ficam pendentes até aprovação do Secretário.
           </div>
@@ -8365,12 +8391,12 @@ async function rejeitarEdicao(solId) {
 async function abrirModalVisitante(sessaoId) {
   const { data: lojasSalvas, error: errLojas } = await sb.from('lojas_visitantes').select('nome').order('nome');
   if (errLojas) { console.error(errLojas); toast('❌ Erro ao carregar lojas: ' + errLojas.message); return; }
-  const datalistOps = (lojasSalvas||[]).map(l => `<option value="${l.nome}">`).join('');
+  const datalistOps = (lojasSalvas||[]).map(l => `<option value="${_esc(l.nome)}">`).join('');
 
   // Membros visitantes cadastrados (tipo_membro = visitante)
   const visitantesCad = DATA.membros.filter(m => m.tipo_membro === 'visitante');
   const opsVisitantes = visitantesCad.map(m =>
-    `<option value="${m.nome_maconico}|${m.loja_origem||''}|${m.cim||''}">${m.nome_maconico}${m.loja_origem?' — '+m.loja_origem:''}</option>`
+    `<option value="${_esc(m.nome_maconico)}|${_esc(m.loja_origem)||''}|${_esc(m.cim)||''}">${_esc(m.nome_maconico)}${m.loja_origem?' — '+_esc(m.loja_origem):''}</option>`
   ).join('');
 
   const inp = `style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)"`;
@@ -8765,7 +8791,7 @@ function adiarAgendado(lancId) {
       <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:6px;padding:32px 36px;width:360px;position:relative">
         <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold-dark),var(--gold-rich),var(--gold-light),var(--gold-dark));border-radius:6px 6px 0 0"></div>
         <div class="fc" style="font-size:12px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:6px">📅 Adiar Agendamento</div>
-        <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:20px">${lanc.descricao||'Lançamento'} — ${fmtVal(lanc.valor)}</div>
+        <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:20px">${_esc(lanc.descricao)||'Lançamento'} — ${fmtVal(lanc.valor)}</div>
         <label class="lbl" style="margin-bottom:8px">Nova Data de Vencimento</label>
         <input id="adiar-data" type="date" value="${lanc.data||''}"
           style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:9px 12px;font-family:'Cormorant Garamond',serif;font-size:15px;background:var(--cream);color:var(--text)">
@@ -8800,7 +8826,7 @@ async function confirmarAdiarAgendado(lancId) {
 function abrirModalEditarLancamento(lancId) {
   const l = DATA.financas.find(x => x.id === lancId);
   if (!l) return;
-  const opsMembros = DATA.membros.map(m=>`<option value="${m.id}" ${m.id===l.membro_id?'selected':''}>${m.nome_maconico}</option>`).join('');
+  const opsMembros = DATA.membros.map(m=>`<option value="${m.id}" ${m.id===l.membro_id?'selected':''}>${_esc(m.nome_maconico)}</option>`).join('');
   document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px">
       <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:6px;padding:32px 36px;width:500px;max-height:90vh;overflow-y:auto;position:relative">
@@ -9000,7 +9026,7 @@ function _categoriasVemDoBanco() {
 
 function buildCatOptions(selecionada='') {
   return _getCategoriasParaForm()
-    .map(c => `<option value="${c.slug}" data-cat-id="${c.id||''}" ${c.slug===selecionada?'selected':''}>${c.nome}</option>`)
+    .map(c => `<option value="${_esc(c.slug)}" data-cat-id="${c.id||''}" ${c.slug===selecionada?'selected':''}>${_esc(c.nome)}</option>`)
     .join('');
 }
 
@@ -9010,7 +9036,7 @@ function buildCatOptions(selecionada='') {
 function _buildContasOptions(selecionada='') {
   const ativas = (DATA.contas_bancarias || []).filter(c => c.ativo);
   return ativas.map(c =>
-    `<option value="${c.id}" ${c.id===selecionada?'selected':''}>${c.nome}</option>`
+    `<option value="${c.id}" ${c.id===selecionada?'selected':''}>${_esc(c.nome)}</option>`
   ).join('');
 }
 function _temContasBancarias() {
@@ -9130,7 +9156,7 @@ function _buildRowExtrato(l) {
   const tipoStyle = `color:${isRec?'var(--green)':'var(--red)'};background:${isRec?'var(--green-bg)':'var(--red-bg)'}`;
   return `<tr>
     <td>${fmtData(l.data)}</td>
-    <td>${l.descricao||'—'}${mb?`<br><span style="font-size:10px;color:var(--text-muted)">${_esc(mb.nome_maconico)}</span>`:''}${subDetalhes}</td>
+    <td>${_esc(l.descricao)||'—'}${mb?`<br><span style="font-size:10px;color:var(--text-muted)">${_esc(mb.nome_maconico)}</span>`:''}${subDetalhes}</td>
     <td style="font-size:11px;color:var(--text-muted)">${getCatLabel(l.categoria)||'—'}</td>
     <td style="${valStyle}">${isRec?'+':'-'}${fmtVal(l.valor)}</td>
     <td><span class="badge" style="${tipoStyle}">${isRec?'↑ Rec':'↓ Desp'}</span></td>
@@ -9210,7 +9236,7 @@ function _onChangeDataVencimento() {
 function abrirModalLancamento(prefCat='') {
   const hoje = new Date().toISOString().split('T')[0];
   _dataVencTocado = false; // Fase 3A: reset do estado de auto-sync data -> data_vencimento
-  const opsMembros = DATA.membros.map(m=>`<option value="${m.id}">${m.nome_maconico}</option>`).join('');
+  const opsMembros = DATA.membros.map(m=>`<option value="${m.id}">${_esc(m.nome_maconico)}</option>`).join('');
   document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px">
       <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:6px;padding:36px 40px;width:500px;max-width:100%;max-height:90vh;overflow-y:auto;position:relative">
@@ -9257,7 +9283,7 @@ function abrirModalLancamento(prefCat='') {
             </div>
             <select id="f-sessao-tronco" style="width:100%;border:1px solid rgba(160,117,42,0.4);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:#FFFDF5;color:var(--text)">
               <option value="">— Selecione a sessão —</option>
-              ${DATA.sessoes.slice().sort((a,b)=>b.data.localeCompare(a.data)).map(s=>`<option value="${s.id}" data-data="${s.data}">${fmtData(s.data)} — ${s.tipo||'Sessão'}${s.descricao_local?' ('+s.descricao_local+')':''}</option>`).join('')}
+              ${DATA.sessoes.slice().sort((a,b)=>b.data.localeCompare(a.data)).map(s=>`<option value="${s.id}" data-data="${s.data}">${fmtData(s.data)} — ${s.tipo||'Sessão'}${s.descricao_local?' ('+_esc(s.descricao_local)+')':''}</option>`).join('')}
             </select>
             <div style="margin-top:8px;font-size:11px;color:var(--gold-dark);font-style:italic">
               Ao selecionar a sessão, a data do lançamento será ajustada automaticamente para coincidir com ela.
@@ -9559,7 +9585,7 @@ function renderFinancas(access) {
     const b = map[s||'pago']||map['pago'];
     return `<span class="badge" style="color:${b.color};background:${b.bg};border-color:${b.color}22">${b.label}</span>`;
   };
-  const opsMembros = DATA.membros.map(m=>`<option value="${m.id}">${m.nome_maconico}</option>`).join('');
+  const opsMembros = DATA.membros.map(m=>`<option value="${m.id}">${_esc(m.nome_maconico)}</option>`).join('');
   const opsCats = `<option value="">Todas as categorias</option>${CATEGORIAS_FIN.map(c=>`<option value="${c}">${getCatLabel(c)}</option>`).join('')}`;
 
   // Fase 3B: usa o helper único _buildRowExtrato para garantir que linha
@@ -9880,9 +9906,9 @@ function renderFinancas(access) {
         const futuroMes = d.data && d.data > hojeStr;
         const bgRow = vencido ? ' style="background:rgba(139,32,32,0.04)"' : venceHoje ? ' style="background:rgba(212,168,67,0.06)"' : '';
         return `<tr${bgRow}>
-          <td style="font-weight:600">${d.nome}</td>
-          <td style="font-size:11px;color:var(--text-muted)">${d.cargo}</td>
-          <td>${d.origem}${vencido?'<br><span style="font-size:9px;color:var(--red);font-weight:700">⚠️ VENCIDO</span>':venceHoje?'<br><span style="font-size:9px;color:#B05A00;font-weight:700">Vence hoje</span>':futuroMes?'<br><span style="font-size:9px;color:var(--text-muted)">A vencer</span>':''}</td>
+          <td style="font-weight:600">${_esc(d.nome)}</td>
+          <td style="font-size:11px;color:var(--text-muted)">${_esc(d.cargo)}</td>
+          <td>${_esc(d.origem)}${vencido?'<br><span style="font-size:9px;color:var(--red);font-weight:700">⚠️ VENCIDO</span>':venceHoje?'<br><span style="font-size:9px;color:#B05A00;font-weight:700">Vence hoje</span>':futuroMes?'<br><span style="font-size:9px;color:var(--text-muted)">A vencer</span>':''}</td>
           <td style="color:var(--red);font-weight:600">${fmtVal(d.valor)}</td>
           <td>${statusBadgeHtml(d.statusBadge)}</td>
           <td style="display:flex;gap:4px;flex-wrap:wrap">
@@ -10035,7 +10061,7 @@ Tesouraria – ${nomeLoja}.`;
     : `https://wa.me/?text=${encodeURIComponent(msg)}`;
   const email = DATA.membros.find(m=>m.nome_maconico===nome)?.email || '';
   const urlEmail = email
-    ? `mailto:${email}?subject=${encodeURIComponent('Regularização de Débito – ' + _nomeImpressao())}&body=${encodeURIComponent(msg)}`
+    ? `mailto:${email}?subject=${encodeURIComponent('Regularização de Débito – ' + _nomeImpressaoRaw())}&body=${encodeURIComponent(msg)}`
     : '';
 
   document.body.insertAdjacentHTML('beforeend', `
@@ -10155,10 +10181,10 @@ function renderInadimplenciaFiltrada() {
             </tr></thead>
             <tbody>
               ${detalhes.map((d,i)=>`<tr>
-                <td style="padding:7px 12px;font-family:'Cormorant Garamond',serif;font-size:15px;font-weight:${i===0?700:400};color:var(--text);border-bottom:1px solid rgba(0,0,0,0.04)">${i===0?m.nome_maconico:''}</td>
-                <td style="padding:7px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;color:var(--text-muted);border-bottom:1px solid rgba(0,0,0,0.04)">${d.cat}${d.detalhe&&d.detalhe!==d.cat?' — '+d.detalhe:''}</td>
+                <td style="padding:7px 12px;font-family:'Cormorant Garamond',serif;font-size:15px;font-weight:${i===0?700:400};color:var(--text);border-bottom:1px solid rgba(0,0,0,0.04)">${i===0?_esc(m.nome_maconico):''}</td>
+                <td style="padding:7px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;color:var(--text-muted);border-bottom:1px solid rgba(0,0,0,0.04)">${_esc(d.cat)}${d.detalhe&&d.detalhe!==d.cat?' — '+_esc(d.detalhe):''}</td>
                 <td style="padding:7px 12px;font-family:'Cinzel',serif;font-size:13px;color:var(--red);font-weight:700;text-align:right;border-bottom:1px solid rgba(0,0,0,0.04)">${fmtVal(d.valor)}</td>
-                <td style="padding:7px 12px;text-align:right;border-bottom:1px solid rgba(0,0,0,0.04)">${i===0&&canEdit?`<button class="btn" style="padding:3px 8px;font-size:9px;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border-color:#128C7E" onclick="cobrarWhatsapp('${m.nome_maconico.replace(/'/g,'')}','${m.telefone||''}',${devia},0)">📱</button>`:''}
+                <td style="padding:7px 12px;text-align:right;border-bottom:1px solid rgba(0,0,0,0.04)">${i===0&&canEdit?`<button class="btn" style="padding:3px 8px;font-size:9px;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border-color:#128C7E" data-nome="${_esc(m.nome_maconico)}" data-tel="${_esc(m.telefone)||''}" data-valor="${devia}" onclick="cobrarWhatsapp(this.dataset.nome,this.dataset.tel,parseFloat(this.dataset.valor),0)">📱</button>`:''}
                 </td>
               </tr>`).join('')}
               <tr style="background:rgba(139,32,32,0.04)">
@@ -10188,12 +10214,12 @@ function imprimirInadimplencia() {
   if(filtroId) inadimplentes=inadimplentes.filter(i=>i.m.id===filtroId);
   const totalGeral = inadimplentes.reduce((s,i)=>s+i.devia,0);
   const rows = inadimplentes.map(({m,devia,detalhes})=>
-    detalhes.map((d,i)=>`<tr><td>${i===0?m.nome_maconico:''}</td><td>${d.cat}${d.detalhe&&d.detalhe!==d.cat?' — '+d.detalhe:''}</td><td style="text-align:right;color:red;font-weight:600">${fmtVal(d.valor)}</td></tr>`).join('')
-    + `<tr style="background:#f5eeee"><td colspan="2" style="font-weight:700">Total Devido — ${m.nome_maconico}</td><td style="text-align:right;font-weight:700;color:red">${fmtVal(devia)}</td></tr>`
+    detalhes.map((d,i)=>`<tr><td>${i===0?_esc(m.nome_maconico):''}</td><td>${_esc(d.cat)}${d.detalhe&&d.detalhe!==d.cat?' — '+_esc(d.detalhe):''}</td><td style="text-align:right;color:red;font-weight:600">${fmtVal(d.valor)}</td></tr>`).join('')
+    + `<tr style="background:#f5eeee"><td colspan="2" style="font-weight:700">Total Devido — ${_esc(m.nome_maconico)}</td><td style="text-align:right;font-weight:700;color:red">${fmtVal(devia)}</td></tr>`
   ).join('');
   abrirJanelaPrint(`
     <div class="print-header"><div class="print-lodge">${_nomeImpressao()}</div>
-    <div class="print-title">Relatório de Inadimplência${filtroId?` — ${inadimplentes[0]?.m?.nome_maconico||''}`:''}</div>
+    <div class="print-title">Relatório de Inadimplência${filtroId?` — ${_esc(inadimplentes[0]?.m?.nome_maconico)||''}`:''}</div>
     <div class="print-date">${new Date().toLocaleDateString('pt-BR')} · ${inadimplentes.length} irmão(s) · Total: ${fmtVal(totalGeral)}</div></div>
     <table class="print-table"><thead><tr><th>Nome</th><th>Descrição da Dívida</th><th style="text-align:right">Valor</th></tr></thead>
     <tbody>${rows}</tbody></table>
@@ -10219,7 +10245,7 @@ function abrirRelInadimplencia() {
         ? `<td style="text-align:center;color:var(--green)">✅</td>`
         : `<td style="text-align:center;color:var(--red)">❌</td>`;
     }).join('');
-    return `<tr><td style="font-weight:600">${m.nome_maconico}</td><td style="font-size:11px;color:var(--text-muted)">${m.cargo||'—'}</td>${cols}</tr>`;
+    return `<tr><td style="font-weight:600">${_esc(m.nome_maconico)}</td><td style="font-size:11px;color:var(--text-muted)">${_esc(m.cargo)||'—'}</td>${cols}</tr>`;
   }).join('');
   document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px">
@@ -10254,7 +10280,7 @@ function imprimirRelInadimplencia() {
       const pago = DATA.financas.filter(l=>l.membro_id===m.id&&l.tipo==='receita'&&l.status==='pago'&&l.categoria==='mensalidade'&&l.data?.startsWith(cm.prefix)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
       return `<td style="text-align:center">${pago>=mens?'✅':'❌'}</td>`;
     }).join('');
-    return `<tr><td>${m.nome_maconico}</td><td>${m.cargo||'—'}</td>${cols}</tr>`;
+    return `<tr><td>${_esc(m.nome_maconico)}</td><td>${_esc(m.cargo)||'—'}</td>${cols}</tr>`;
   }).join('');
   abrirJanelaPrint(`
     <div class="print-header"><div class="print-lodge">${_nomeImpressao()}</div>
@@ -10278,7 +10304,7 @@ function abrirModalTronco() {
 
   const opsSessoes = sessoes.map(s=>
     `<option value="${s.id}" data-data="${s.data}" ${s.id===sessaoMaisRecente?.id?'selected':''}>
-      ${fmtData(s.data)} — ${s.tipo||'Sessão'} · ${s.descricao_local||'Templo'}
+      ${fmtData(s.data)} — ${s.tipo||'Sessão'} · ${_esc(s.descricao_local)||'Templo'}
     </option>`
   ).join('');
 
@@ -10990,7 +11016,7 @@ function abrirModalEditarAgape() {
   if (!agapes.length) { toast('Nenhum agape lancado ainda'); return; }
 
   const inp = `style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)"`;
-  const opsAgape = agapes.map(a => `<option value="${a.id}" data-data="${a.data}" data-valor="${a.valor}">${fmtData(a.data)} - ${a.descricao||'Agape'} - ${fmtVal(a.valor)}</option>`).join('');
+  const opsAgape = agapes.map(a => `<option value="${a.id}" data-data="${a.data}" data-valor="${a.valor}">${fmtData(a.data)} - ${_esc(a.descricao)||'Agape'} - ${fmtVal(a.valor)}</option>`).join('');
 
   document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px">
@@ -11126,8 +11152,8 @@ function abrirModalMensalidadeAuto() {
     return `<tr style="opacity:${jaFez?'0.5':'1'}">
       <td>${jaFez?'<span style="color:var(--green);font-size:11px">✅ já lançado</span>':'<input type="checkbox" checked data-id="'+m.id+'" data-valor="'+valM+'" class="mens-check">'}
       </td>
-      <td>${m.nome_maconico}</td>
-      <td>${m.cargo||'—'}</td>
+      <td>${_esc(m.nome_maconico)}</td>
+      <td>${_esc(m.cargo)||'—'}</td>
       <td><input type="number" value="${valM}" data-id="${m.id}" class="mens-valor"
         style="width:80px;border:1px solid var(--border-mid);border-radius:3px;padding:4px 8px;font-size:12px;background:var(--cream)" ${jaFez?'disabled':''}></td>
     </tr>`;
@@ -11227,7 +11253,7 @@ function abrirModalEditarSessao(id) {
                 <option value="3" ${s.grau==3?'selected':''}>3º Grau</option>
               </select></div>
             <div><label class="lbl">Local</label>
-              <input id="ed-sess-local" value="${s.descricao_local||s.local||'Templo'}" ${inp}></div>
+              <input id="ed-sess-local" value="${_esc(s.descricao_local)||_esc(s.local)||'Templo'}" ${inp}></div>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;margin-top:24px">
@@ -11871,7 +11897,7 @@ function editarAta(ata) {
           <div><label class="lbl">Título</label>
             <input id="edit-ata-titulo" value="${(ata.titulo||'').replace(/"/g,'&quot;')}" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:15px;background:var(--cream);color:var(--text)"></div>
           <div><label class="lbl">Texto da Ata</label>
-            <textarea id="edit-ata-texto" rows="14" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:12px 16px;font-family:'Cormorant Garamond',serif;font-size:16px;background:var(--cream);color:var(--text);resize:vertical;line-height:1.9">${ata.conteudo||''}</textarea></div>
+            <textarea id="edit-ata-texto" rows="14" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:12px 16px;font-family:'Cormorant Garamond',serif;font-size:16px;background:var(--cream);color:var(--text);resize:vertical;line-height:1.9">${_esc(ata.conteudo)||''}</textarea></div>
           <div>
             <label class="lbl">📎 Arquivo</label>
             ${ata.arquivo_url ? `
@@ -11942,9 +11968,9 @@ function verAta(conteudo, data, titulo) {
     <div id="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px">
       <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:6px;padding:36px 40px;width:600px;max-height:85vh;overflow-y:auto;position:relative">
         <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold-dark),var(--gold-rich),var(--gold-light),var(--gold-dark));border-radius:6px 6px 0 0"></div>
-        <div class="fc" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:4px">📄 ${titulo||'Ata da Sessão'}</div>
+        <div class="fc" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:4px">📄 ${_esc(titulo)||'Ata da Sessão'}</div>
         <div style="font-style:italic;color:var(--text-muted);font-size:13px;margin-bottom:20px">${fmtData(data)}</div>
-        <div class="fg" style="font-size:15px;line-height:1.8;color:var(--text);white-space:pre-wrap;border-top:1px solid var(--border);padding-top:16px">${conteudo||'—'}</div>
+        <div class="fg" style="font-size:15px;line-height:1.8;color:var(--text);white-space:pre-wrap;border-top:1px solid var(--border);padding-top:16px">${_esc(conteudo)||'—'}</div>
         <div style="display:flex;justify-content:flex-end;margin-top:24px">
           <button class="btn btn-solid" onclick="fecharModal()" style="padding:8px 20px">Fechar</button>
         </div>
@@ -12073,7 +12099,7 @@ function abrirModalInadimplenciaDetalhada() {
           <tbody>
             ${detalhes.map((d,i)=>`<tr style="border-top:1px solid rgba(0,0,0,0.05)">
               <td style="padding:7px 14px;font-family:'Cormorant Garamond',serif;font-size:15px;font-weight:${i===0?700:400}">${i===0?m.nome_maconico:''}</td>
-              <td style="padding:7px 14px;font-family:'Cormorant Garamond',serif;font-size:14px;color:var(--text-muted)">${d.cat}${d.detalhe&&d.detalhe!==d.cat?' — '+d.detalhe:''}</td>
+              <td style="padding:7px 14px;font-family:'Cormorant Garamond',serif;font-size:14px;color:var(--text-muted)">${_esc(d.cat)}${d.detalhe&&d.detalhe!==d.cat?' — '+_esc(d.detalhe):''}</td>
               <td style="padding:7px 14px;font-family:'Cinzel',serif;font-size:13px;color:var(--red);font-weight:700;text-align:right">${fmtVal(d.valor)}</td>
               <td style="padding:7px 14px">${i===0&&canEdit?`<button class="btn" style="padding:3px 8px;font-size:9px;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border-color:#128C7E;white-space:nowrap" data-nome="${_esc(m.nome_maconico)}" data-tel="${_esc(m.telefone||'')}" data-valor="${devia}" data-meses="0" onclick="cobrarWhatsapp(this.dataset.nome,this.dataset.tel,parseFloat(this.dataset.valor),parseInt(this.dataset.meses))">📱</button>`:''}</td>
             </tr>`).join('')}
@@ -12096,7 +12122,7 @@ function abrirModalInadimplenciaDetalhada() {
             <div style="display:flex;gap:8px">
               <select id="filtro-inadimp-modal" onchange="filtrarInadimplenciaModal()" style="border:1px solid var(--border-mid);border-radius:3px;padding:5px 10px;font-family:'Cormorant Garamond',serif;font-size:13px;background:var(--cream);color:var(--text)">
                 <option value="">Todos os inadimplentes</option>
-                ${inadimplentes.map(({m})=>`<option value="${m.id}">${m.nome_maconico}</option>`).join('')}
+                ${inadimplentes.map(({m})=>`<option value="${m.id}">${_esc(m.nome_maconico)}</option>`).join('')}
               </select>
               ${canEdit?`<button class="btn" style="padding:5px 12px;font-size:10px" onclick="imprimirInadimplencia()">🖨️ Imprimir</button>`:''}
             </div>
@@ -12165,7 +12191,7 @@ function _renderInadimplCorpo(filtroId, containerId) {
     : inadimplentes.map(({m, devia, detalhes}) => `
       <div style="border:1px solid rgba(139,32,32,0.2);border-radius:6px;margin-bottom:14px;overflow:hidden">
         <div style="background:rgba(139,32,32,0.05);padding:8px 14px;display:flex;justify-content:space-between;align-items:center">
-          <span class="fc" style="font-size:11px;font-weight:700;color:var(--text)">${m.nome_maconico}</span>
+          <span class="fc" style="font-size:11px;font-weight:700;color:var(--text)">${_esc(m.nome_maconico)}</span>
           <span class="fc" style="font-size:12px;font-weight:700;color:var(--red)">${fmtVal(devia)}</span>
         </div>
         <table style="width:100%;border-collapse:collapse">
@@ -12177,7 +12203,7 @@ function _renderInadimplCorpo(filtroId, containerId) {
           <tbody>
             ${detalhes.map((d,i) => `
             <tr style="background:${i%2===0?'var(--white)':'var(--cream)'};border-bottom:1px solid var(--border)">
-              <td style="padding:9px 14px;font-size:13px;color:var(--text-muted)">${d.cat}${d.detalhe&&d.detalhe!==d.cat?' — '+d.detalhe:''}</td>
+              <td style="padding:9px 14px;font-size:13px;color:var(--text-muted)">${_esc(d.cat)}${d.detalhe&&d.detalhe!==d.cat?' — '+_esc(d.detalhe):''}</td>
               <td style="padding:9px 14px;font-family:'Cinzel',serif;font-size:13px;font-weight:700;color:var(--red);text-align:right">${fmtVal(d.valor)}</td>
               ${canEdit?`<td style="padding:9px 14px;text-align:center">${i===0?`<button class="btn" style="padding:3px 8px;font-size:9px;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border-color:#128C7E" data-nome="${_esc(m.nome_maconico)}" data-tel="${_esc(m.telefone||'')}" data-valor="${devia}" data-meses="0" onclick="cobrarWhatsapp(this.dataset.nome,this.dataset.tel,parseFloat(this.dataset.valor),parseInt(this.dataset.meses))">📱</button>`:''}
               </td>`:''}
@@ -12215,7 +12241,7 @@ async function renderMinhaFrequencia() {
       const pct = Math.round(presM / total * 100);
       const cor = pct >= 75 ? 'var(--green)' : pct >= 50 ? 'var(--gold-dark)' : 'var(--red)';
       return `<tr>
-        <td>${m.nome_maconico}</td><td>${m.cargo||'—'}</td>
+        <td>${_esc(m.nome_maconico)}</td><td>${_esc(m.cargo)||'—'}</td>
         <td>${presM} / ${sessoes.length}</td>
         <td><div style="display:flex;align-items:center;gap:8px">
           <div style="background:var(--cream-mid);border-radius:2px;height:6px;width:60px;overflow:hidden"><div style="background:${cor};height:100%;width:${pct}%"></div></div>
@@ -12314,7 +12340,7 @@ async function renderMinhaFrequencia() {
     ? `<tr><td colspan="4" style="text-align:center;padding:16px;font-style:italic;color:var(--text-muted)">Nenhuma presença na Loja no período.</td></tr>`
     : sessoesPresente.sort((a,b)=>b.data.localeCompare(a.data)).map(s=>`<tr>
         <td>${fmtData(s.data)}</td>
-        <td>${s.tipo||'—'}</td>
+        <td>${_esc(s.tipo)||'—'}</td>
         <td>${degreeBadge(s.grau||3)}</td>
         <td>${s.descricao_local||'Templo'}</td>
       </tr>`).join('');
@@ -12556,7 +12582,7 @@ async function renderMeuFinanceiro() {
         const dataStyle = isVencido ? 'color:var(--red);font-weight:600' : '';
         return `<tr${isVencido?' style="background:rgba(139,32,32,0.04)"':''}>
           <td style="font-size:13px;${dataStyle}">${fmtData(l.data)}${isVencido?' <span style="font-size:10px">⚠️</span>':''}</td>
-          <td style="font-size:14px;font-family:'Cormorant Garamond',serif">${l.descricao||'—'}</td>
+          <td style="font-size:14px;font-family:'Cormorant Garamond',serif">${_esc(l.descricao)||'—'}</td>
           <td style="font-size:12px;color:var(--text-muted)">${getCatLabel(l.categoria)||'—'}</td>
           <td style="font-size:14px;font-weight:600;color:${l.tipo==='receita'?(l.status==='pago'?'var(--green)':'var(--red)'):'var(--red)'}">${l.tipo==='receita'?(l.status==='pago'?'+':''):'-'}${fmtVal(l.valor)}</td>
           <td>${statusBadge(l.status)}</td>
@@ -12598,7 +12624,7 @@ async function renderMeuFinanceiro() {
       <div style="font-size:28px">${emDia?'✅':'⚠️'}</div>
       <div>
         <div class="fc" style="font-size:11px;font-weight:700;letter-spacing:0.15em;color:${emDia?'var(--green)':'var(--red)'};text-transform:uppercase">${emDia?'Situação Regularizada':'Situação Pendente'}</div>
-        <div style="font-size:14px;font-family:'Cormorant Garamond',serif;color:var(--text-muted);margin-top:2px">${membro.nome_maconico} — ${emDia?'mensalidades em dia':'verifique seus débitos abaixo'}</div>
+        <div style="font-size:14px;font-family:'Cormorant Garamond',serif;color:var(--text-muted);margin-top:2px">${_esc(membro.nome_maconico)} — ${emDia?'mensalidades em dia':'verifique seus débitos abaixo'}</div>
       </div>
     </div>
 
@@ -12621,7 +12647,7 @@ async function renderMeuFinanceiro() {
     <!-- Extrato com filtros -->
     <div class="card">
       <div class="card-header" style="flex-wrap:wrap;gap:8px">
-        <div class="card-title">Meu Extrato — ${membro.nome_maconico}</div>
+        <div class="card-title">Meu Extrato — ${_esc(membro.nome_maconico)}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <select id="mf-filtro-status" onchange="renderMeuFinanceiro()" ${inp}>
             <option value="">Todos status</option>
@@ -12665,7 +12691,7 @@ function abrirModalLancamentoMembro(membroId, nomeM) {
           return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--border);background:${vencido?'rgba(139,32,32,0.03)':'var(--white)'}">
             <input type="checkbox" class="pm-debito-check" data-id="${l.id}" data-valor-original="${l.valor}" checked onchange="recalcularPagamento()">
             <div style="flex:1">
-              <div style="font-size:13px;font-weight:600;color:var(--text)">${l.descricao||'--'}</div>
+              <div style="font-size:13px;font-weight:600;color:var(--text)">${_esc(l.descricao)||'--'}</div>
               <div style="font-size:11px;color:${vencido?'var(--red)':'var(--text-muted)'}">
                 ${vencido?'VENCIDO ':''}${fmtData(l.data)} - ${getCatLabel(l.categoria)||'--'}
               </div>
@@ -12960,9 +12986,9 @@ function _widgetNotificacaoBiblioteca() {
           ${meusEmAjuste.map(t => {
             const obs = (t.observacoes||t.feedback_texto||'').trim().slice(0,100);
             return `<div style="background:rgba(255,255,255,0.8);border:1px solid rgba(138,27,27,0.15);border-radius:4px;padding:7px 12px;margin-bottom:4px">
-              <div class="fc" style="font-size:10px;font-weight:700;color:var(--text);margin-bottom:${obs?'3px':'0'}">${t.titulo||'—'}</div>
+              <div class="fc" style="font-size:10px;font-weight:700;color:var(--text);margin-bottom:${obs?'3px':'0'}">${_esc(t.titulo)||'—'}</div>
               ${obs?`<div style="font-size:11px;color:#8A1B1B;font-style:italic">💬 "${obs}${obs.length===100?'…':''}"</div>
-              <div style="font-size:10px;color:var(--text-muted);margin-top:2px">— ${t.feedback_autor||'Vigilante'} · ${t.feedback_data?new Date(t.feedback_data).toLocaleDateString('pt-BR'):''}</div>`:''}
+              <div style="font-size:10px;color:var(--text-muted);margin-top:2px">— ${_esc(t.feedback_autor)||'Vigilante'} · ${t.feedback_data?new Date(t.feedback_data).toLocaleDateString('pt-BR'):''}</div>`:''}
             </div>`;
           }).join('')}
           <div style="font-size:10px;font-family:'Cinzel',serif;font-weight:700;color:#8A1B1B;margin-top:6px">Toque para corrigir e reenviar →</div>
@@ -13235,7 +13261,7 @@ function _meusHtml(lista) {
                 const rowBg    = i%2===0 ? 'var(--white)' : 'var(--cream)';
                 return `
                 <tr style="background:${rowBg};border-bottom:1px solid var(--border)">
-                  <td style="padding:10px 14px;font-family:'Cinzel',serif;font-size:11px;font-weight:700;color:var(--text)">${t.titulo||'—'}</td>
+                  <td style="padding:10px 14px;font-family:'Cinzel',serif;font-size:11px;font-weight:700;color:var(--text)">${_esc(t.titulo)||'—'}</td>
                   <td style="padding:10px 14px">
                     <span style="background:${_GB(g)};border:1px solid ${_GC(g)}40;border-radius:20px;padding:2px 10px;font-family:'Cinzel',serif;font-size:8px;font-weight:700;color:${_GC(g)};white-space:nowrap">${_GL(g)}</span>
                   </td>
@@ -13244,7 +13270,7 @@ function _meusHtml(lista) {
                     ${obs
                       ? `<div style="font-size:12px;color:${ajuste?'#8A1B1B':'#7A6010'};font-style:italic;line-height:1.5">
                           ${ajuste?'💬 ':''}"${obs}"
-                          ${t.feedback_autor?`<br><span style="font-size:10px;color:var(--text-muted)">— ${t.feedback_autor}</span>`:''}
+                          ${t.feedback_autor?`<br><span style="font-size:10px;color:var(--text-muted)">— ${_esc(t.feedback_autor)}</span>`:''}
                          </div>`
                       : `<span style="font-size:12px;color:var(--text-muted);font-style:italic">—</span>`}
                   </td>
@@ -13319,9 +13345,9 @@ function _gestaoHtml(fila, ap) {
                   : '';
                 return `
                 <tr style="background:${rowBg};border-bottom:1px solid var(--border)">
-                  <td style="padding:10px 14px;font-size:13px;color:var(--text-muted)">Ir. ${autor}</td>
+                  <td style="padding:10px 14px;font-size:13px;color:var(--text-muted)">Ir. ${_esc(autor)}</td>
                   <td style="padding:10px 14px">
-                    <div class="fc" style="font-size:11px;font-weight:700;color:var(--text)">${t.titulo||'—'}</div>
+                    <div class="fc" style="font-size:11px;font-weight:700;color:var(--text)">${_esc(t.titulo)||'—'}</div>
                     ${obs?`<div style="font-size:11px;color:#7A6010;font-style:italic;margin-top:2px">💬 ${obs.slice(0,60)}${obs.length>60?'…':''}</div>`:''}
                   </td>
                   <td style="padding:10px 14px">
@@ -13448,7 +13474,7 @@ function pedirAjusteTrabalho(id) {
             ⚠️ Solicitar Revisão
           </div>
           <div class="fg" style="font-size:14px;color:var(--text-muted);font-style:italic;margin-bottom:6px">
-            Ir. ${autor} — <strong style="color:var(--text)">${titulo}</strong>
+            Ir. ${_esc(autor)} — <strong style="color:var(--text)">${_esc(titulo)}</strong>
           </div>
           <div style="font-size:11px;color:var(--text-muted);margin-bottom:18px;background:rgba(138,27,27,0.04);border:1px solid rgba(138,27,27,0.12);border-radius:4px;padding:8px 12px">
             Descreva claramente o que precisa ser corrigido. O autor receberá este comentário e deverá reenviar o trabalho.
@@ -13885,7 +13911,7 @@ function _legCard(d, canEdit) {
     <div style="background:rgba(27,58,107,0.04);border-bottom:1px solid var(--border);padding:16px 18px;display:flex;align-items:flex-start;gap:14px">
       <div style="width:42px;height:42px;border-radius:6px;background:${catCor}18;border:1px solid ${catCor}30;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${iconeType}</div>
       <div style="flex:1;min-width:0">
-        <div class="fc" style="font-size:11px;font-weight:700;color:var(--text);line-height:1.4;margin-bottom:6px;word-break:break-word">${d.titulo||'Sem título'}</div>
+        <div class="fc" style="font-size:11px;font-weight:700;color:var(--text);line-height:1.4;margin-bottom:6px;word-break:break-word">${_esc(d.titulo)||'Sem título'}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <span style="background:${catCor}18;color:${catCor};border:1px solid ${catCor}30;border-radius:20px;padding:2px 10px;font-family:'Cinzel',serif;font-size:8px;font-weight:700;letter-spacing:0.08em">${d.categoria||'Outro'}</span>
           ${d.ano ? `<span style="font-size:11px;color:var(--text-muted);font-style:italic">${d.ano}</span>` : ''}
@@ -14230,7 +14256,7 @@ function abrirModalComissao(tipoInicial='permanente', comissaoExistente=null) {
   const inp = `style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)"`;
 
   // Presidente options
-  const opsPres = `<option value="">— Selecionar —</option>`+DATA.membros.map(m=>`<option value="${m.nome_maconico}" ${c.presidente===m.nome_maconico?'selected':''}>${m.nome_maconico}</option>`).join('');
+  const opsPres = `<option value="">— Selecionar —</option>`+DATA.membros.map(m=>`<option value="${_esc(m.nome_maconico)}" ${c.presidente===m.nome_maconico?'selected':''}>${_esc(m.nome_maconico)}</option>`).join('');
 
   // Membros selecionados (com cargo específico na comissão)
   const membrosComissao = c.membros_cargos || (c.membros||[]).map(nm=>({nome:nm, cargo_com:''}));
@@ -14251,16 +14277,16 @@ function abrirModalComissao(tipoInicial='permanente', comissaoExistente=null) {
     const tipo_m = m.tipo_membro||'membro';
     const tipoIcon = tipo_m==='visitante'?'🤝':tipo_m==='filiado'?'🔗':'🏛️';
     const tipoLabel = tipo_m==='visitante'?'Visitante':tipo_m==='filiado'?'Filiado':'Membro';
-    return `<div class="linha-membro-com" data-nome="${m.nome_maconico.toLowerCase()}" data-tipo="${tipo_m}"
+    return `<div class="linha-membro-com" data-nome="${_esc(m.nome_maconico.toLowerCase())}" data-tipo="${tipo_m}"
       style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);background:${selecionado?'rgba(27,58,107,0.06)':'transparent'};transition:background 0.15s">
       <!-- Checkbox -->
-      <input type="checkbox" id="chk-${m.id}" value="${m.nome_maconico}" ${selecionado?'checked':''}
+      <input type="checkbox" id="chk-${m.id}" value="${_esc(m.nome_maconico)}" ${selecionado?'checked':''}
         style="width:16px;height:16px;cursor:pointer;accent-color:var(--navy);flex-shrink:0"
         onchange="toggleMembroCom('${m.id}')">
       <!-- Nome + cargo da loja -->
       <div style="flex:1;min-width:0">
-        <div style="font-size:14px;font-weight:${selecionado?700:400};color:var(--text);font-family:'Cormorant Garamond',serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.nome_maconico}</div>
-        <div style="font-size:10px;color:var(--text-muted)">${m.cargo||tipoLabel}</div>
+        <div style="font-size:14px;font-weight:${selecionado?700:400};color:var(--text);font-family:'Cormorant Garamond',serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(m.nome_maconico)}</div>
+        <div style="font-size:10px;color:var(--text-muted)">${_esc(m.cargo)||tipoLabel}</div>
       </div>
       <!-- Badge de tipo -->
       <span style="font-size:9px;padding:2px 7px;border-radius:3px;white-space:nowrap;flex-shrink:0;
@@ -14361,17 +14387,17 @@ function abrirModalComissao(tipoInicial='permanente', comissaoExistente=null) {
 
             <div id="campos-temporaria" style="${tipo!=='temporaria'?'display:none':''}">
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
-                <div>${lb('Evento / Motivo')}<input id="com-evento" value="${c.evento||''}" ${inp} placeholder="Ex: Instalação 2026"></div>
+                <div>${lb('Evento / Motivo')}<input id="com-evento" value="${_esc(c.evento)||''}" ${inp} placeholder="Ex: Instalação 2026"></div>
                 <div>${lb('Data Início')}<input id="com-data-ini" type="date" value="${c.data_inicio||''}" ${inp}></div>
                 <div>${lb('Data Fim')}<input id="com-data-fim" type="date" value="${c.data_fim||''}" ${inp}></div>
               </div>
             </div>
 
             <div>${lb('Missão / Objetivo')}
-              <textarea id="com-missao" rows="2" ${inp} style="resize:vertical" placeholder="Descreva a missão, objetivo da comissão...">${c.missao||''}</textarea></div>
+              <textarea id="com-missao" rows="2" ${inp} style="resize:vertical" placeholder="Descreva a missão, objetivo da comissão...">${_esc(c.missao)||''}</textarea></div>
 
             <div>${lb('Observações')}
-              <textarea id="com-obs" rows="2" ${inp} style="resize:vertical" placeholder="Observações gerais...">${c.observacoes||''}</textarea></div>
+              <textarea id="com-obs" rows="2" ${inp} style="resize:vertical" placeholder="Observações gerais...">${_esc(c.observacoes)||''}</textarea></div>
 
             <div style="display:flex;gap:20px;align-items:center">
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-family:'Cormorant Garamond',serif;font-size:13px">
@@ -15682,7 +15708,7 @@ function _campoFichaRel(label, valor) {
   const v = (valor === null || valor === undefined || valor === '') ? '—' : valor;
   return `<div style="min-width:0">
     <div style="font-family:'Cinzel',serif;font-size:8px;font-weight:700;letter-spacing:0.12em;color:#7A4A00;text-transform:uppercase;margin-bottom:2px">${label}</div>
-    <div style="font-family:'Cormorant Garamond',serif;font-size:13px;color:var(--text);word-wrap:break-word;overflow-wrap:break-word">${v}</div>
+    <div style="font-family:'Cormorant Garamond',serif;font-size:13px;color:var(--text);word-wrap:break-word;overflow-wrap:break-word">${_esc(v)}</div>
   </div>`;
 }
 
@@ -15791,11 +15817,11 @@ function _fichaMembroHTML(m, secoes, paraImpressao) {
           </tr></thead>
           <tbody>${fam.map(f=>`<tr>
             <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${f.grau||'—'}</td>
-            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${f.nome||'—'}</td>
+            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${_esc(f.nome)||'—'}</td>
             <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${f.genero||'—'}</td>
             <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${fmtData(f.nascimento)}</td>
-            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${f.telefone||'—'}</td>
-            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${f.email||'—'}</td>
+            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${_esc(f.telefone)||'—'}</td>
+            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${_esc(f.email)||'—'}</td>
           </tr>`).join('')}</tbody>
         </table>`
       : `<div style="font-style:italic;color:var(--text-muted);font-size:12px;padding:6px 4px">Nenhum familiar cadastrado.</div>`));
@@ -15812,9 +15838,9 @@ function _fichaMembroHTML(m, secoes, paraImpressao) {
           </tr></thead>
           <tbody>${hist.map(h=>`<tr>
             <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${fmtData(h.data)}</td>
-            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${h.tipo||'—'}</td>
-            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${h.titulo||'—'}</td>
-            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${h.obs||'—'}</td>
+            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${_esc(h.tipo)||'—'}</td>
+            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${_esc(h.titulo)||'—'}</td>
+            <td style="padding:5px 8px;border-bottom:1px solid #e8e0d0;word-wrap:break-word">${_esc(h.obs)||'—'}</td>
           </tr>`).join('')}</tbody>
         </table>`
       : `<div style="font-style:italic;color:var(--text-muted);font-size:12px;padding:6px 4px">Nenhum registro de histórico maçônico.</div>`));
@@ -16158,7 +16184,7 @@ function imprimirFreqSessao(sessaoId) {
   const linhas = membros.map(m=>{
     const p = presencas.find(x=>x.membro_id===m.id);
     const pres = p&&(p.presente||p.situacao==='presente');
-    return `<tr><td>${m.nome_maconico}</td><td>${m.cargo||'—'}</td><td>${m.grau}º</td>
+    return `<tr><td>${_esc(m.nome_maconico)}</td><td>${_esc(m.cargo)||'—'}</td><td>${m.grau}º</td>
       <td class="${pres?'print-apto':'print-inapto'}">${pres?'✓ Presente':'✗ Ausente'}</td>
       <td style="border-bottom:1px solid #ccc;min-width:120px">&nbsp;</td></tr>`;
   }).join('');
@@ -16170,7 +16196,7 @@ function imprimirFreqSessao(sessaoId) {
 
   abrirJanelaPrint(`
     <div class="print-header"><div class="print-loja">${_nomeImpressao()}</div></div>
-    <div class="print-rel-titulo">Lista de Presença — ${sessao?.tipo||'Sessão'}</div>
+    <div class="print-rel-titulo">Lista de Presença — ${_esc(sessao?.tipo)||'Sessão'}</div>
     <div class="print-periodo">Data: ${fmtData(sessao?.data)} | Grau: ${sessao?.grau||3}º | Local: ${sessao?.descricao_local||'Templo'}</div>
     <div class="print-resumo">
       <div class="print-resumo-item"><div class="print-resumo-valor print-apto">${presentes.length}</div><div class="print-resumo-label">Presentes</div></div>
@@ -16192,7 +16218,7 @@ function mostrarRelFrequenciaPeriodo() {
   const anoAtual = new Date().getFullYear();
   const opsMembros = `<option value="">Todos os irmãos</option>`
     + DATA.membros.filter(m=>m.status==='ativo'||m.status==='iniciado')
-        .map(m=>`<option value="${m.id}">${m.nome_maconico}</option>`).join('');
+        .map(m=>`<option value="${m.id}">${_esc(m.nome_maconico)}</option>`).join('');
   document.getElementById('rel-resultado').innerHTML = `
     <div class="card">
       <div class="card-header">
@@ -16255,7 +16281,7 @@ function gerarRelFreqPeriodo() {
         <table><thead><tr><th>Data</th><th>Tipo</th><th>Situação</th></tr></thead>
         <tbody>${resultado[0].detalhesSessoes.map(s=>`<tr>
           <td style="font-size:15px">${fmtData(s.data)}</td>
-          <td style="font-size:15px">${s.tipo}</td>
+          <td style="font-size:15px">${_esc(s.tipo)}</td>
           <td style="font-size:15px">${s.sit==='presente'
             ? `<span style="color:var(--green);font-weight:700">✓ Presente</span>`
             : s.sit==='abonada'
@@ -16266,8 +16292,8 @@ function gerarRelFreqPeriodo() {
       </div>` : '';
 
   const linhas = resultado.map(m=>`<tr>
-    <td style="font-size:15px;font-family:'Cormorant Garamond',serif;font-weight:700">${m.nome_maconico}</td>
-    <td style="font-size:14px">${m.cargo||'—'}</td>
+    <td style="font-size:15px;font-family:'Cormorant Garamond',serif;font-weight:700">${_esc(m.nome_maconico)}</td>
+    <td style="font-size:14px">${_esc(m.cargo)||'—'}</td>
     <td style="text-align:center;font-size:15px;font-weight:700">${m.presentes}/${total}</td>
     <td style="text-align:center">
       ${m.abonadas>0
@@ -16342,7 +16368,7 @@ function imprimirFreqPeriodo(ini, fim, pctMin, filtroIrmaoId) {
     return {...m,presentes:pres,pct,apto:pct>=pctMin};
   }).sort((a,b)=>b.pct-a.pct);
   const linhas = resultado.map(m=>`<tr>
-    <td>${m.nome_maconico}</td><td>${m.cargo||'—'}</td>
+    <td>${_esc(m.nome_maconico)}</td><td>${_esc(m.cargo)||'—'}</td>
     <td style="text-align:center">${m.presentes}/${total}</td>
     <td style="text-align:center;font-weight:700">${m.pct}%</td>
     <td class="${m.apto?'print-apto':'print-inapto'}" style="text-align:center;font-weight:700">${m.apto?'✓ APTO':'✗ INAPTO'}</td>
@@ -16414,7 +16440,7 @@ function gerarRelFinancas() {
     const m = DATA.membros.find(mb=>mb.id===l.membro_id);
     return `<tr>
       <td>${fmtData(l.data)}</td>
-      <td>${l.descricao||'—'}${m?`<br><span style="font-size:10px;color:var(--text-muted);font-style:italic">${m.nome_maconico}</span>`:''}</td>
+      <td>${_esc(l.descricao)||'—'}${m?`<br><span style="font-size:10px;color:var(--text-muted);font-style:italic">${_esc(m.nome_maconico)}</span>`:''}</td>
       <td style="font-size:11px;color:var(--text-muted)">${l.categoria||'—'}</td>
       <td style="color:${l.tipo==='receita'?'var(--green)':'var(--red)'};font-weight:600">${l.tipo==='receita'?'+':'-'}${fmtVal(l.valor)}</td>
     </tr>`;
@@ -16512,12 +16538,12 @@ function mostrarRelDebitos() {
   const linhas = devedores.length
     ? devedores.map((m,i) => `
       <tr style="background:${i%2===0?'var(--white)':'var(--cream)'};border-bottom:1px solid var(--border)">
-        <td style="padding:10px 14px;font-family:'Cinzel',serif;font-size:11px;font-weight:700;color:var(--text)">${m.nome_maconico}</td>
-        <td style="padding:10px 14px;font-size:13px;color:var(--text-muted)">${m.cargo||'—'}</td>
+        <td style="padding:10px 14px;font-family:'Cinzel',serif;font-size:11px;font-weight:700;color:var(--text)">${_esc(m.nome_maconico)}</td>
+        <td style="padding:10px 14px;font-size:13px;color:var(--text-muted)">${_esc(m.cargo)||'—'}</td>
         <td style="padding:10px 14px;font-size:13px">${fmtVal(m.mens)}/mês</td>
         <td style="padding:10px 14px;font-family:'Cinzel',serif;font-size:13px;font-weight:700;color:var(--red)">${m.mesesDev} ${m.mesesDev===1?'mês':'meses'}</td>
         <td style="padding:10px 14px;font-family:'Cinzel',serif;font-size:14px;font-weight:700;color:var(--red)">${fmtVal(m.devia)}</td>
-        <td style="padding:8px 14px"><button class="btn" style="padding:4px 10px;font-size:10px" onclick="abrirModalLancamentoMembro('${m.id}','${m.nome_maconico}')">+ Pag.</button></td>
+        <td style="padding:8px 14px"><button class="btn" style="padding:4px 10px;font-size:10px" data-id="${m.id}" data-nome="${_esc(m.nome_maconico)}" onclick="abrirModalLancamentoMembro(this.dataset.id,this.dataset.nome)">+ Pag.</button></td>
       </tr>`)
     .join('')
     : `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--green);font-style:italic;font-size:13px">✅ ${filtroId ? 'Irmão selecionado está em dia!' : 'Todos os irmãos estão em dia!'}</td></tr>`;
@@ -16525,7 +16551,7 @@ function mostrarRelDebitos() {
   // Select de irmãos para filtro inline
   const opsMembros = `<option value="">Todos os Irmãos</option>`
     + DATA.membros.filter(m=>m.status==='ativo'||m.status==='iniciado')
-      .map(m=>`<option value="${m.id}" ${m.id===filtroId?'selected':''}>${m.nome_maconico}</option>`)
+      .map(m=>`<option value="${m.id}" ${m.id===filtroId?'selected':''}>${_esc(m.nome_maconico)}</option>`)
       .join('');
 
   document.getElementById('rel-resultado').innerHTML = `
@@ -16580,7 +16606,7 @@ function imprimirRelDebitos() {
   }).filter(m=>!m.emDia).sort((a,b)=>b.valorAberto-a.valorAberto);
   const totalAberto = devedores.reduce((s,m)=>s+m.valorAberto,0);
   const linhas = devedores.map(m=>`<tr>
-    <td>${m.nome_maconico}</td><td>${m.cargo||'—'}</td>
+    <td>${_esc(m.nome_maconico)}</td><td>${_esc(m.cargo)||'—'}</td>
     <td>R$ ${parseFloat(m.mensalidade||100).toFixed(2).replace('.',',')}/mês</td>
     <td class="print-inapto">${m.mesesDevidos} ${m.mesesDevidos===1?'mês':'meses'}</td>
     <td class="print-inapto">R$ ${m.valorAberto.toFixed(2).replace('.',',')}</td>
@@ -16618,8 +16644,8 @@ function mostrarRelTronco() {
 
   const linhasS = porSessao.map(s=>`<tr>
     <td>${fmtData(s.data)}</td>
-    <td>${s.tipo||'—'}</td>
-    <td>${s.descricao_local||'—'}</td>
+    <td>${_esc(s.tipo)||'—'}</td>
+    <td>${_esc(s.descricao_local)||'—'}</td>
     <td style="color:var(--green);font-weight:600">+${fmtVal(s.arrecadado)}</td>
   </tr>`).join('') || `<tr><td colspan="4" style="text-align:center;padding:16px;font-style:italic;color:var(--text-muted)">Nenhuma sessão com tronco registrado ainda.</td></tr>`;
 
@@ -16627,7 +16653,7 @@ function mostrarRelTronco() {
     const sessao = DATA.sessoes.find(s=>s.data===l.data);
     return `<tr>
       <td>${fmtData(l.data)}</td>
-      <td>${l.descricao||'Tronco'}${sessao?`<br><span style="font-size:10px;color:var(--text-muted)">${sessao.tipo}</span>`:''}</td>
+      <td>${_esc(l.descricao)||'Tronco'}${sessao?`<br><span style="font-size:10px;color:var(--text-muted)">${_esc(sessao.tipo)}</span>`:''}</td>
       <td style="color:${l.tipo==='receita'?'var(--green)':'var(--red)'};font-weight:600">${l.tipo==='receita'?'+':'-'}${fmtVal(l.valor)}</td>
     </tr>`;
   }).join('') || `<tr><td colspan="3" style="text-align:center;padding:16px;font-style:italic;color:var(--text-muted)">Nenhum lançamento no tronco. Use o botão "🏺 Tronco de Beneficência" em Finanças.</td></tr>`;
@@ -16695,8 +16721,8 @@ function mostrarRelComissoes() {
         <div class="fc" style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:${cor};text-transform:uppercase;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid ${cor}33">${titulo} (${lista.length})</div>
         <table><thead><tr><th>Comissão</th><th>Presidente</th><th>Membros</th><th>Período</th><th>Status</th></tr></thead>
         <tbody>${lista.map(c=>`<tr>
-          <td><strong class="fc" style="font-size:11px">${c.nome}</strong>${c.missao?`<br><span style="font-size:10px;color:var(--text-muted);font-style:italic">${c.missao}</span>`:''}</td>
-          <td>${c.presidente||'—'}</td>
+          <td><strong class="fc" style="font-size:11px">${_esc(c.nome)}</strong>${c.missao?`<br><span style="font-size:10px;color:var(--text-muted);font-style:italic">${_esc(c.missao)}</span>`:''}</td>
+          <td>${_esc(c.presidente)||'—'}</td>
           <td style="font-size:11px">${(c.membros||[]).join(', ')||'—'}</td>
           <td style="font-size:11px">${c.tipo==='temporaria'?(c.data_inicio?fmtData(c.data_inicio)+(c.data_fim?' → '+fmtData(c.data_fim):''):'—'):'Permanente'}</td>
           <td>${statusLabel(c)}</td>
@@ -16756,8 +16782,8 @@ function filtrarRelComissoes() {
       <div class="fc" style="font-size:11px;font-weight:700;color:${cor};margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid ${cor}33">${titulo}</div>
       <table><thead><tr><th>Comissão</th><th>Presidente</th><th>Membros</th><th>Período</th><th>Status</th></tr></thead>
       <tbody>${arr.map(c=>`<tr>
-        <td><strong style="font-size:11px">${c.nome}</strong></td>
-        <td>${c.presidente||'—'}</td>
+        <td><strong style="font-size:11px">${_esc(c.nome)}</strong></td>
+        <td>${_esc(c.presidente)||'—'}</td>
         <td style="font-size:11px">${(c.membros||[]).join(', ')||'—'}</td>
         <td style="font-size:11px">${c.tipo==='temporaria'?(c.data_inicio?fmtData(c.data_inicio)+(c.data_fim?' → '+fmtData(c.data_fim):''):'—'):'Permanente'}</td>
         <td>${c.ativa&&!(c.tipo==='temporaria'&&c.data_fim&&c.data_fim<hoje)?'Ativa':c.ativa?'Encerrada':'Inativa'}</td>
@@ -16788,9 +16814,9 @@ function imprimirRelComissoes() {
   const dataHoje = new Date();
   const todasLinhas = comissoes.map(c=>`
     <tr>
-      <td>${c.nome}${c.missao?`<br><small style="color:#666;font-style:italic">${c.missao}</small>`:''}</td>
+      <td>${_esc(c.nome)}${c.missao?`<br><small style="color:#666;font-style:italic">${_esc(c.missao)}</small>`:''}</td>
       <td>${c.tipo==='permanente'?'🏛️ Permanente':'⏳ Temporária'}</td>
-      <td>${c.presidente||'—'}</td>
+      <td>${_esc(c.presidente)||'—'}</td>
       <td style="font-size:11px">${(c.membros||[]).join(', ')||'—'}</td>
       <td>${c.tipo==='temporaria'?(c.data_inicio?fmtData(c.data_inicio)+(c.data_fim?' → '+fmtData(c.data_fim):''):'—'):'Permanente'}</td>
       <td>${c.ativa&&!(c.tipo==='temporaria'&&c.data_fim&&c.data_fim<hoje)?'Ativa':c.ativa?'Encerrada':'Inativa'}</td>
