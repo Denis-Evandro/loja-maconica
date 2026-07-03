@@ -8789,7 +8789,7 @@ function adiarAgendado(lancId) {
       <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:6px;padding:32px 36px;width:360px;position:relative">
         <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold-dark),var(--gold-rich),var(--gold-light),var(--gold-dark));border-radius:6px 6px 0 0"></div>
         <div class="fc" style="font-size:12px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:6px">📅 Adiar Agendamento</div>
-        <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:20px">${lanc.descricao||'Lançamento'} — ${fmtVal(lanc.valor)}</div>
+        <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:20px">${_esc(lanc.descricao)||'Lançamento'} — ${fmtVal(lanc.valor)}</div>
         <label class="lbl" style="margin-bottom:8px">Nova Data de Vencimento</label>
         <input id="adiar-data" type="date" value="${lanc.data||''}"
           style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:9px 12px;font-family:'Cormorant Garamond',serif;font-size:15px;background:var(--cream);color:var(--text)">
@@ -9154,7 +9154,7 @@ function _buildRowExtrato(l) {
   const tipoStyle = `color:${isRec?'var(--green)':'var(--red)'};background:${isRec?'var(--green-bg)':'var(--red-bg)'}`;
   return `<tr>
     <td>${fmtData(l.data)}</td>
-    <td>${l.descricao||'—'}${mb?`<br><span style="font-size:10px;color:var(--text-muted)">${_esc(mb.nome_maconico)}</span>`:''}${subDetalhes}</td>
+    <td>${_esc(l.descricao)||'—'}${mb?`<br><span style="font-size:10px;color:var(--text-muted)">${_esc(mb.nome_maconico)}</span>`:''}${subDetalhes}</td>
     <td style="font-size:11px;color:var(--text-muted)">${getCatLabel(l.categoria)||'—'}</td>
     <td style="${valStyle}">${isRec?'+':'-'}${fmtVal(l.valor)}</td>
     <td><span class="badge" style="${tipoStyle}">${isRec?'↑ Rec':'↓ Desp'}</span></td>
@@ -12580,7 +12580,7 @@ async function renderMeuFinanceiro() {
         const dataStyle = isVencido ? 'color:var(--red);font-weight:600' : '';
         return `<tr${isVencido?' style="background:rgba(139,32,32,0.04)"':''}>
           <td style="font-size:13px;${dataStyle}">${fmtData(l.data)}${isVencido?' <span style="font-size:10px">⚠️</span>':''}</td>
-          <td style="font-size:14px;font-family:'Cormorant Garamond',serif">${l.descricao||'—'}</td>
+          <td style="font-size:14px;font-family:'Cormorant Garamond',serif">${_esc(l.descricao)||'—'}</td>
           <td style="font-size:12px;color:var(--text-muted)">${getCatLabel(l.categoria)||'—'}</td>
           <td style="font-size:14px;font-weight:600;color:${l.tipo==='receita'?(l.status==='pago'?'var(--green)':'var(--red)'):'var(--red)'}">${l.tipo==='receita'?(l.status==='pago'?'+':''):'-'}${fmtVal(l.valor)}</td>
           <td>${statusBadge(l.status)}</td>
@@ -12689,7 +12689,7 @@ function abrirModalLancamentoMembro(membroId, nomeM) {
           return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--border);background:${vencido?'rgba(139,32,32,0.03)':'var(--white)'}">
             <input type="checkbox" class="pm-debito-check" data-id="${l.id}" data-valor-original="${l.valor}" checked onchange="recalcularPagamento()">
             <div style="flex:1">
-              <div style="font-size:13px;font-weight:600;color:var(--text)">${l.descricao||'--'}</div>
+              <div style="font-size:13px;font-weight:600;color:var(--text)">${_esc(l.descricao)||'--'}</div>
               <div style="font-size:11px;color:${vencido?'var(--red)':'var(--text-muted)'}">
                 ${vencido?'VENCIDO ':''}${fmtData(l.data)} - ${getCatLabel(l.categoria)||'--'}
               </div>
