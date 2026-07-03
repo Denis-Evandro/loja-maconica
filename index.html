@@ -5989,8 +5989,8 @@ async function renderDashboard() {
                 <div class="fc" style="font-size:28px;font-weight:700;line-height:1;color:#ffffff">${diaN}</div>
               </div>
               <div style="flex:1;padding:10px 18px;font-family:'Cormorant Garamond',serif;border-left:3px solid var(--border-mid)">
-                <div style="font-size:16px;font-weight:700;color:var(--text)">${e.titulo}${e.subtitulo&&e.subtitulo!==e.titulo?` <span style="font-size:11px;color:var(--text-muted);font-weight:400">— ${e.subtitulo}</span>`:''}</div>
-                ${e.local?`<div style="font-size:11px;color:var(--text-muted);margin-top:2px">📍 ${e.local}</div>`:''}
+                <div style="font-size:16px;font-weight:700;color:var(--text)">${_esc(e.titulo)}${e.subtitulo&&e.subtitulo!==e.titulo?` <span style="font-size:11px;color:var(--text-muted);font-weight:400">— ${_esc(e.subtitulo)}</span>`:''}</div>
+                ${e.local?`<div style="font-size:11px;color:var(--text-muted);margin-top:2px">📍 ${_esc(e.local)}</div>`:''}
               </div>
               <div style="padding:0 14px;flex-shrink:0">
                 <span class="fc" style="font-size:8px;font-weight:700;padding:3px 8px;border-radius:3px;background:${e.isConvite?'rgba(212,168,67,0.15)':'rgba(27,58,107,0.08)'};border:1px solid ${e.isConvite?'rgba(212,168,67,0.4)':'rgba(27,58,107,0.2)'};color:${e.isConvite?'var(--gold-dark)':'var(--navy)'}">${e.isConvite?'✉️ Convite':'🏛️ Sessão'}</span>
@@ -11895,7 +11895,7 @@ function editarAta(ata) {
           <div><label class="lbl">Título</label>
             <input id="edit-ata-titulo" value="${(ata.titulo||'').replace(/"/g,'&quot;')}" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:15px;background:var(--cream);color:var(--text)"></div>
           <div><label class="lbl">Texto da Ata</label>
-            <textarea id="edit-ata-texto" rows="14" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:12px 16px;font-family:'Cormorant Garamond',serif;font-size:16px;background:var(--cream);color:var(--text);resize:vertical;line-height:1.9">${ata.conteudo||''}</textarea></div>
+            <textarea id="edit-ata-texto" rows="14" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:12px 16px;font-family:'Cormorant Garamond',serif;font-size:16px;background:var(--cream);color:var(--text);resize:vertical;line-height:1.9">${_esc(ata.conteudo)||''}</textarea></div>
           <div>
             <label class="lbl">📎 Arquivo</label>
             ${ata.arquivo_url ? `
@@ -11966,9 +11966,9 @@ function verAta(conteudo, data, titulo) {
     <div id="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px">
       <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:6px;padding:36px 40px;width:600px;max-height:85vh;overflow-y:auto;position:relative">
         <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold-dark),var(--gold-rich),var(--gold-light),var(--gold-dark));border-radius:6px 6px 0 0"></div>
-        <div class="fc" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:4px">📄 ${titulo||'Ata da Sessão'}</div>
+        <div class="fc" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:4px">📄 ${_esc(titulo)||'Ata da Sessão'}</div>
         <div style="font-style:italic;color:var(--text-muted);font-size:13px;margin-bottom:20px">${fmtData(data)}</div>
-        <div class="fg" style="font-size:15px;line-height:1.8;color:var(--text);white-space:pre-wrap;border-top:1px solid var(--border);padding-top:16px">${conteudo||'—'}</div>
+        <div class="fg" style="font-size:15px;line-height:1.8;color:var(--text);white-space:pre-wrap;border-top:1px solid var(--border);padding-top:16px">${_esc(conteudo)||'—'}</div>
         <div style="display:flex;justify-content:flex-end;margin-top:24px">
           <button class="btn btn-solid" onclick="fecharModal()" style="padding:8px 20px">Fechar</button>
         </div>
