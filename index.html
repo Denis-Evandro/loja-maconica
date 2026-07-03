@@ -5695,7 +5695,7 @@ async function renderDashboardIrmao(el) {
               </div>
               <div>
                 <div style="font-size:13px;font-weight:700;font-family:'Cormorant Garamond',serif;color:var(--text)">${s.tipo||'Sessão'}</div>
-                <div style="font-size:11px;color:var(--text-muted)">📍 ${s.descricao_local||'Templo'}</div>
+                <div style="font-size:11px;color:var(--text-muted)">📍 ${_esc(s.descricao_local)||'Templo'}</div>
               </div>
               <div style="margin-left:auto"><span style="color:var(--green);font-size:16px">✓</span></div>
             </div>`).join('')}
@@ -7019,7 +7019,7 @@ function renderFrequencia(access) {
           <td>${fmtData(s.data)}</td>
           <td>${s.tipo||'—'}</td>
           <td>${degreeBadge(s.grau||3)}</td>
-          <td>${s.descricao_local||s.local||'Templo'}</td>
+          <td>${_esc(s.descricao_local)||_esc(s.local)||'Templo'}</td>
           <td>${presentes}/${total} <span style="font-size:10px;color:var(--text-muted)">(${pct}%)</span>${visitantes ? ` <span style="font-size:10px;color:var(--gold-dark)">· 🤝 ${visitantes} visit.</span>` : ''}</td>
           <td style="display:flex;gap:4px;flex-wrap:wrap">
             ${canEdit?`<button class="btn" style="padding:3px 9px;font-size:8px" onclick="abrirModalPresenca('${s.id}','${s.data}','${s.tipo}')">✓ Pres.</button>
@@ -7412,7 +7412,7 @@ Que a Fraternidade Universal continue unindo todos os Maçons na busca do Bem, d
         <div style="height:3px;background:linear-gradient(90deg,#25D366,#128C7E);border-radius:8px 8px 0 0"></div>
         <div style="padding:22px 26px">
           <div class="fc" style="font-size:12px;font-weight:700;color:#128C7E;margin-bottom:4px">📱 Enviar Certificado por WhatsApp</div>
-          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:14px">Ir. ${vis.nome}</div>
+          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:14px">Ir. ${_esc(vis.nome)}</div>
           <div style="margin-bottom:12px">
             <label class="lbl-fc">Telefone do Visitante (com DDD)</label>
             <input id="cert-wa-tel" type="tel" value="${tel}" placeholder="Ex: 13999998888"
@@ -7480,7 +7480,7 @@ Oriente de ${orient}`;
         <div style="height:3px;background:linear-gradient(90deg,#1B5EA0,#2A7ACC);border-radius:8px 8px 0 0"></div>
         <div style="padding:22px 26px">
           <div class="fc" style="font-size:12px;font-weight:700;color:#1B5EA0;margin-bottom:4px">✉️ Enviar Certificado por E-mail</div>
-          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:14px">Ir. ${vis.nome}</div>
+          <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:14px">Ir. ${_esc(vis.nome)}</div>
           <div style="margin-bottom:12px">
             <label class="lbl-fc">E-mail do Visitante</label>
             <input id="cert-email-addr" type="email" value="${emailVis}" placeholder="email@exemplo.com"
@@ -7552,7 +7552,7 @@ function abrirModalCertificados(sessaoId, dataSessao, tipoSessao) {
               return `
               <div style="padding:10px 14px;background:var(--cream);border:1px solid var(--border-mid);border-radius:6px">
                 <div style="margin-bottom:8px">
-                  <div class="fc" style="font-size:11px;font-weight:700;color:var(--navy)">${vis.nome}</div>
+                  <div class="fc" style="font-size:11px;font-weight:700;color:var(--navy)">${_esc(vis.nome)}</div>
                   <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${[vis.cargo, vis.loja, vis.potencia].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -7674,7 +7674,7 @@ function imprimirListaPresenca(sessaoId, data, tipo, local) {
 
   if (visitantes.length) {
     rows += `<tr><td colspan="4" style="background:#f5f0e8;font-weight:bold;padding:6px 8px">Visitantes</td></tr>`;
-    visitantes.forEach(v=>{ rows += `<tr><td></td><td colspan="3">${(v.justificativa||'').replace('VISITANTE | ','')}</td></tr>`; });
+    visitantes.forEach(v=>{ rows += `<tr><td></td><td colspan="3">${_esc((v.justificativa||'').replace('VISITANTE | ',''))}</td></tr>`; });
   }
 
   abrirJanelaPrint(`
