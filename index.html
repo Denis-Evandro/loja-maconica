@@ -7582,6 +7582,7 @@ function abrirModalCertificados(sessaoId, dataSessao, tipoSessao) {
 
 
 function verListaPresenca(sessaoId, data, tipo) {
+  const canEdit = ROLES[currentRole]?.access?.['frequencia'] === 'full';
   const membros = DATA.membros.filter(m=>m.status==='ativo'||m.status==='iniciado');
   const presencas = DATA.presencas.filter(p=>p.sessao_id===sessaoId);
   const visitantes = presencas.filter(p=>!p.membro_id&&(p.presente||p.situacao==='presente'));
@@ -7612,7 +7613,10 @@ function verListaPresenca(sessaoId, data, tipo) {
       <td class="fg" style="font-size:14px;font-weight:700;padding:7px 8px">${_esc(nome)}</td>
       <td style="font-size:12px;color:var(--text-muted);padding:7px 8px">${_esc(loja)}${cim&&cim!=='—'?' · CIM: '+_esc(cim):''}</td>
       <td colspan="2" style="padding:7px 8px">
-        ${cargo?`<span style="background:rgba(27,58,107,0.1);border:1px solid rgba(27,58,107,0.25);border-radius:20px;padding:2px 10px;font-family:'Cinzel',serif;font-size:9px;font-weight:700;letter-spacing:0.06em;color:var(--navy)">${_esc(cargo)}</span>`:''}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span>${cargo?`<span style="background:rgba(27,58,107,0.1);border:1px solid rgba(27,58,107,0.25);border-radius:20px;padding:2px 10px;font-family:'Cinzel',serif;font-size:9px;font-weight:700;letter-spacing:0.06em;color:var(--navy)">${_esc(cargo)}</span>`:''}</span>
+          ${canEdit?`<button class="btn" title="Remover visitante" onclick="excluirVisitante('${v.id}','${sessaoId}','${_esc(data)}','${_esc(tipo)}')" style="padding:3px 9px;font-size:11px;color:var(--red);border-color:rgba(139,32,32,0.3);flex-shrink:0">🗑️</button>`:''}
+        </div>
       </td>
     </tr>`;
   }).join('');
@@ -7657,6 +7661,26 @@ function verListaPresenca(sessaoId, data, tipo) {
         </div>
       </div>
     </div>`);
+}
+
+// Remove um visitante (linha de presença com membro_id nulo) de uma sessão.
+async function excluirVisitante(presencaId, sessaoId, data, tipo) {
+  if (ROLES[currentRole]?.access?.['frequencia'] !== 'full') { toast('⛔ Sem permissão'); return; }
+  const v = DATA.presencas.find(p => p.id === presencaId);
+  const parts = (v?.justificativa || '').replace('VISITANTE | ', '').split(' | ')
+    .reduce((acc, p) => { const [k, ...vv] = p.split(': '); acc[k?.trim()] = vv.join(': ')?.trim(); return acc; }, {});
+  const nome = parts['Nome'] || 'este visitante';
+  if (!confirm(`Remover o visitante "${nome}" desta sessão?\nEsta ação não pode ser desfeita.`)) return;
+  const res = await sb.from('presencas').delete().eq('id', presencaId);
+  if (res.error) { toast('Erro ao remover: ' + res.error.message); return; }
+  toast('Visitante removido ✦');
+  // Atualização otimista
+  DATA.presencas = DATA.presencas.filter(p => p.id !== presencaId);
+  fecharModal();
+  renderFrequencia(ROLES[currentRole].access['frequencia']);
+  _reloadPresencas().then(() => renderFrequencia(ROLES[currentRole].access['frequencia'])).catch(() => {});
+  // Reabrir a lista para o usuário ver o resultado
+  setTimeout(() => verListaPresenca(sessaoId, data, tipo), 150);
 }
 
 function imprimirListaPresenca(sessaoId, data, tipo, local) {
