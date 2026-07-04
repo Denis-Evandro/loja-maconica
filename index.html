@@ -6813,7 +6813,7 @@ function abrirFichaMembro(m) {
     </div>
     ${(m.endereco||m.cidade)?`<div style="border-top:1px solid var(--border);margin-top:12px;padding-top:14px">
       <div class="fc" style="font-size:9px;font-weight:700;letter-spacing:0.12em;color:var(--text-muted);text-transform:uppercase;margin-bottom:10px">Endereço</div>
-      <div style="font-size:13px;color:var(--text)">${[m.endereco,m.numero,m.complemento].filter(Boolean).join(', ')}${m.cidade?` — ${m.cidade}/${m.estado}`:''}</div>
+      <div style="font-size:13px;color:var(--text)">${[m.endereco,m.numero,m.complemento].filter(Boolean).map(v=>_esc(v)).join(', ')}${m.cidade?` — ${_esc(m.cidade)}/${_esc(m.estado)}`:''}</div>
     </div>`:''}`;
 
   const dadosRestritos = `
@@ -7555,7 +7555,7 @@ function abrirModalCertificados(sessaoId, dataSessao, tipoSessao) {
               <div style="padding:10px 14px;background:var(--cream);border:1px solid var(--border-mid);border-radius:6px">
                 <div style="margin-bottom:8px">
                   <div class="fc" style="font-size:11px;font-weight:700;color:var(--navy)">${_esc(vis.nome)}</div>
-                  <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${[vis.cargo, vis.loja, vis.potencia].filter(Boolean).join(' · ')}</div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${[vis.cargo, vis.loja, vis.potencia].filter(Boolean).map(v=>_esc(v)).join(' · ')}</div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
                   <button onclick="emitirCertificadoVisita(window._certVisores[${visitantes.indexOf(v)}],window._certSessaoAtual)"
@@ -15452,6 +15452,10 @@ const COL_REL_MEMBROS = [
   { id:'pais',      label:'País',                 default:false },
 ];
 
+// Colunas cujo valor de célula é HTML confiável (badges/foto/strong) e NÃO deve
+// ser escapado. As demais são campos livres do membro e passam por _esc() na saída.
+const _COLS_HTML_REL_MEMBROS = new Set(['foto','num','grau','status']);
+
 // ── SEÇÕES DISPONÍVEIS PARA O RELATÓRIO COMPLETO (modo ficha) ──
 const SECOES_REL_MEMBROS = [
   { id:'identificacao', label:'Identificação',      default:true },
@@ -15581,7 +15585,7 @@ function mostrarRelMembros() {
       return `<div style="margin-bottom:20px">
         <div class="rel-section-title">${titulos[status]} — ${lista.length} irmão(s)</div>
         <table><thead><tr>${headers}</tr></thead>
-        <tbody>${lista.map(m=>`<tr>${cols.map(c=>`<td style="vertical-align:middle">${getCelula(m,c)}</td>`).join('')}</tr>`).join('')}
+        <tbody>${lista.map(m=>`<tr>${cols.map(c=>`<td style="vertical-align:middle">${_COLS_HTML_REL_MEMBROS.has(c)?getCelula(m,c):_esc(getCelula(m,c))}</td>`).join('')}</tr>`).join('')}
         </tbody></table>
       </div>`;
     }).join('');
@@ -15906,7 +15910,7 @@ function atualizarColsRel() {
     if (!lista.length) return '';
     return `<div style="margin-bottom:20px"><div class="rel-section-title">${titulos[s]} — ${lista.length} irmão(s)</div>
       <table><thead><tr>${headers}</tr></thead>
-      <tbody>${lista.map(m=>`<tr>${cols.map(c=>`<td style="vertical-align:middle">${getCelula(m,c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      <tbody>${lista.map(m=>`<tr>${cols.map(c=>`<td style="vertical-align:middle">${_COLS_HTML_REL_MEMBROS.has(c)?getCelula(m,c):_esc(getCelula(m,c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }).join('');
   const el = document.getElementById('rel-membros-tabela');
   if (el) el.innerHTML = tabela;
@@ -16075,7 +16079,7 @@ function imprimirRelMembros() {
     const lista = s==='filiado'?DATA.membros.filter(m=>m.tipo_membro==='filiado'):s==='visitante'?DATA.membros.filter(m=>m.tipo_membro==='visitante'):DATA.membros.filter(m=>m.status===s);
     if (!lista.length) return;
     linhas += `<tr><td colspan="${cols.length}" style="background:#f5f0e8;font-weight:700;color:#5C3D14;padding:6px 8px">${label} — ${lista.length}</td></tr>`;
-    lista.forEach(m=>{ linhas += `<tr>${cols.map(c=>`<td>${getCelP(m,c)}</td>`).join('')}</tr>`; });
+    lista.forEach(m=>{ linhas += `<tr>${cols.map(c=>`<td>${_esc(getCelP(m,c))}</td>`).join('')}</tr>`; });
   });
   abrirJanelaPrint(`
     <div class="print-header"><div class="print-lodge">${_nomeImpressao()}</div>
