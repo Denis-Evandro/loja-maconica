@@ -2,6 +2,8 @@
 
 **Status:** 🚫 BLOQUEIA a implantação/início do SaaS multi-loja
 **Criado em:** 2026-07-02
+**Atualizado em:** 2026-07-03 — C1 (XSS) e M1 (URLs) resolvidos e testados;
+faltam C2 (RLS, verificação pendente de merge), A1/A2 (CSP) e LGPD.
 **Base:** auditoria de segurança read-only do Mestre Virtual (mestrevirtual.com.br)
 **Projeto Supabase:** trwhvecssvbxklqsbzsc
 
@@ -46,31 +48,42 @@ confirmar no painel do Supabase.
   por qualquer pessoa na internet com a chave pública.
 - **Dono:** Denis (acesso ao painel). Claude pode guiar tabela a tabela.
 
-### C1 — Corrigir XSS armazenado (campos renderizados sem `_esc()`)  🔴 CRÍTICO
+### C1 — Corrigir XSS armazenado (campos renderizados sem `_esc()`)  ✅ RESOLVIDO
 ~135 interpolações de campos vindos do banco dentro de `innerHTML` sem escape.
-O helper `_esc()` existe e é correto (`index.html:2344`), mas não é aplicado em
+O helper `_esc()` existe e é correto (`index.html:2344`), mas não era aplicado em
 muitos pontos. Já documentado como débito crítico #1 em `debitos-tecnicos-v2.md`.
 
-- **Exemplos:** `index.html:6846-6847` (nome_maconico/nome_civil), `7022`
-  (descricao_local), `7677` (justificativa de visitante), `8116/8189` (nome em
-  modais), `9883` (nome em relatório).
-- **Impacto:** membro grava `<img src=x onerror=...>` no próprio nome/observações;
-  script roda no navegador de quem visualiza (ex.: Secretário/Venerável).
-  Combinado com o token de sessão em `localStorage` (A2), resulta em **tomada de
-  conta** de usuário mais privilegiado.
-- **Correção:** aplicar `_esc()` em toda interpolação de campo do banco em HTML.
-  Priorizar campos editáveis por membros: nome, nome civil, observações,
-  descrições, justificativa, títulos. **Testar** com payload real após corrigir.
+- **Impacto (era):** membro grava `<img src=x onerror=...>` no próprio nome/
+  observações; script roda no navegador de quem visualiza (ex.: Secretário/
+  Venerável). Combinado com o token de sessão em `localStorage` (A2), resultaria
+  em **tomada de conta** de usuário mais privilegiado.
+- **✅ Correção aplicada (2026-07-03):** `_esc()` aplicado em toda interpolação de
+  campo do banco em HTML, módulo a módulo — membros, frequência, financeiro,
+  eventos/atas, trabalhos/comissões/legislação, impressão/relatórios e config da
+  loja (PRs #25). Handlers `onclick` com dados do membro migrados para `data-*`
+  + `dataset`. `src=`/`href=` de campos do banco escapados.
+- **✅ Testado com payload real (2026-07-03):** re-verificação com Playwright
+  dirigindo as funções de render reais com `<img src=x onerror=...>`. Encontrou e
+  corrigiu lacunas que a varredura por padrão `${campo}` não pegou — concatenação
+  de endereço na ficha, células de relatório (`getCelula`/`getCelP`) e card de
+  visitante (PR #27). Resultado final: **`__XSS__=0`** em `abrirFichaMembro`,
+  `mostrarRelMembros`, `atualizarColsRel`, `imprimirRelMembros` e no card de
+  certificado de visitante; payload aparece como texto literal (`&lt;img…&gt;`),
+  sem elemento vivo/handler executando; badges/foto/`<strong>` seguem como HTML.
+- **Nota:** a base (`_esc()`, lista principal de membros, `_campoFichaRel`) já
+  estava correta; faltava cobertura nos padrões de concatenação/funções de célula.
 
-### M1 — Validar URLs controladas pelo usuário (bloquear `javascript:`)  🟡 MÉDIO
-`href` recebe URLs vindas do banco sem validar o esquema — um valor
-`javascript:...` gravado como `arquivo_url`/`url_externa`/`comprovante_url` vira
+### M1 — Validar URLs controladas pelo usuário (bloquear `javascript:`)  ✅ RESOLVIDO
+`href` recebia URLs vindas do banco sem validar o esquema — um valor
+`javascript:...` gravado como `arquivo_url`/`url_externa`/`comprovante_url` viraria
 XSS ao clicar.
 
-- **Onde:** `index.html:11879, 12010, 12234, 12329, 13983` e `url_externa` da
-  legislação.
-- **Correção:** validar que a URL começa com `https://` ou `http://` antes de
-  renderizar e escapar com `_esc()`. Fora do padrão → não renderizar como link.
+- **✅ Correção aplicada (2026-07-03, PR #26):** novo helper `_safeUrl()` só
+  renderiza como link URLs que começam com `http://` ou `https://` (senão retorna
+  vazio e o link não é renderizado). Aplicado em Atas (`arquivo_url`), Visitas
+  (`comprovante_url`), Trabalhos (`url_arquivo`) e Legislação (`url_arquivo`/
+  `url_externa`, na tabela, card e modal). A gravação do link externo da
+  Legislação também valida o esquema. `foto_url`/logo em `src=` escapados.
 
 ### A1 / A2 — CSP, headers e token em localStorage (defesa em profundidade)  🟠 ALTO
 > **Importante:** CSP **não substitui** a correção do XSS (C1). É camada
@@ -125,12 +138,15 @@ Positivo: hoje não há trackers/cookies de terceiros.
 Marcar todos antes de iniciar qualquer fase do SaaS multi-loja:
 
 - [ ] **RLS confirmado tabela por tabela** no Supabase (C2) — todas as tabelas
-      centrais com RLS ativo e policies adequadas.
-- [ ] **XSS corrigido e testado** (C1) — `_esc()` aplicado nos campos livres;
+      centrais com RLS ativo e policies adequadas. _(Verificação feita na branch
+      `docs/c2-rls-verificado`, pendente de merge — confirmar e mesclar.)_
+- [x] **XSS corrigido e testado** (C1) — `_esc()` aplicado nos campos livres;
       validado com payload real (`<img src=x onerror=...>`) sem execução.
-- [ ] **URLs sanitizadas** (M1) — esquema validado; `javascript:` bloqueado.
+      _(PRs #25 e #27; re-verificado com Playwright em 2026-07-03, `__XSS__=0`.)_
+- [x] **URLs sanitizadas** (M1) — esquema validado; `javascript:` bloqueado.
+      _(PR #26; helper `_safeUrl()`.)_
 - [ ] **Headers/CSP avaliados sem quebrar o app** (A1/A2) — CSP via meta ativa
-      e app 100% funcional; plano de Cloudflare definido para o SaaS.
+      e app 100% funcional; plano de Cloudflare definido para o SaaS. _(Próximo.)_
 - [ ] **Política LGPD mínima criada** — política de privacidade + base legal
       publicadas.
 
