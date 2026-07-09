@@ -8882,6 +8882,7 @@ async function confirmarPagamentoAgendado(lancId) {
   const hoje = new Date().toISOString().split('T')[0];
   const membro = lanc.membro_id ? DATA.membros.find(m=>m.id===lanc.membro_id) : null;
   const inp = `style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)"`;
+  const contaPadrao = _contaPagamentoPadraoId(lanc);
 
   document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center">
@@ -8896,6 +8897,10 @@ async function confirmarPagamentoAgendado(lancId) {
           <label class="lbl">Data do Pagamento</label>
           <input id="pag-data-confirm" type="date" value="${hoje}" ${inp}>
         </div>
+        ${_temContasBancarias() ? `<div style="margin-bottom:16px">
+          <label class="lbl">Conta Bancária</label>
+          <select id="pag-conta-confirm" ${inp}>${_buildContasOptions(contaPadrao)}</select>
+        </div>` : ''}
         <div style="display:flex;gap:10px;justify-content:flex-end">
           <button class="btn" onclick="fecharModal()" style="padding:8px 20px">Cancelar</button>
           <button class="btn btn-solid" onclick="executarPagamentoAgendado('${lancId}')" style="padding:8px 20px;background:var(--green)">Confirmar Pagamento</button>
@@ -8908,7 +8913,10 @@ async function executarPagamentoAgendado(lancId) {
   try {
   const dataPag = document.getElementById('pag-data-confirm')?.value;
   if (!dataPag) { toast('Informe a data do pagamento'); return; }
-  const res = await sb.from('financas').update({ status: 'pago', data: dataPag }).eq('id', lancId);
+  const contaEl = document.getElementById('pag-conta-confirm');
+  const update = { status: 'pago', data: dataPag };
+  if (contaEl) update.conta_bancaria_id = contaEl.value || null;
+  const res = await sb.from('financas').update(update).eq('id', lancId);
   if (res.error) { toast('Erro: ' + res.error.message); return; }
   toast('Pagamento confirmado!');
   fecharModal();
@@ -9181,6 +9189,11 @@ function _buildContasOptions(selecionada='') {
 }
 function _temContasBancarias() {
   return (DATA.contas_bancarias || []).some(c => c.ativo);
+}
+function _contaPagamentoPadraoId(lanc=null) {
+  return lanc?.conta_bancaria_id
+    || _contaBancariaOperacionalPadrao(DATA.contas_bancarias || [])?.id
+    || '';
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -12821,6 +12834,14 @@ function abrirModalLancamentoMembro(membroId, nomeM) {
 
   const temDebitos = debitosAbertos.length > 0;
   const totalAberto = debitosAbertos.reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  const contaPadrao = _contaPagamentoPadraoId();
+  const contaPagamentoHtml = _temContasBancarias() ? `
+    <div style="margin-top:12px">
+      <label class="lbl">Conta Bancária</label>
+      <select id="pm-conta-bancaria" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)">
+        ${_buildContasOptions(contaPadrao)}
+      </select>
+    </div>` : '';
 
   const listaDebitos = temDebitos ? `
     <div style="margin-bottom:16px">
@@ -12857,6 +12878,7 @@ function abrirModalLancamentoMembro(membroId, nomeM) {
         <div><label class="lbl">Data do Pagamento</label>
           <input id="pm-data" type="date" value="${hoje}" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)"></div>
       </div>
+      ${contaPagamentoHtml}
       <div id="pm-troco-info" style="display:none;margin-top:8px;font-size:12px;padding:6px 10px;border-radius:3px"></div>
     </div>` : `
     <div style="background:rgba(58,122,74,0.06);border:1px solid rgba(58,122,74,0.2);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--green);font-style:italic">
@@ -12871,6 +12893,7 @@ function abrirModalLancamentoMembro(membroId, nomeM) {
         <div><label class="lbl">Data</label>
           <input id="pm-data" type="date" value="${hoje}" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)"></div>
       </div>
+      ${contaPagamentoHtml}
     </div>`;
 
   document.body.insertAdjacentHTML('beforeend', `
@@ -12933,6 +12956,8 @@ async function salvarPagamentoMembro(membroId, temDebitos) {
   try {
   const valor = parseFloat(document.getElementById('pm-valor')?.value);
   const data = document.getElementById('pm-data')?.value;
+  const contaEl = document.getElementById('pm-conta-bancaria');
+  const contaBancariaId = contaEl ? (contaEl.value || null) : null;
   if (!valor || !data) { toast('Preencha valor e data'); return; }
 
   if (temDebitos) {
@@ -12950,13 +12975,15 @@ async function salvarPagamentoMembro(membroId, temDebitos) {
       const valorOriginal = parseFloat(cb.dataset.valorOriginal);
       totalDebitoEditado += valorEditado;
       totalDebitoOriginal += valorOriginal;
+      const updatePagamento = { status: 'pago', data };
+      if (contaEl) updatePagamento.conta_bancaria_id = contaBancariaId;
 
       // Se valor foi editado, atualizar no banco antes de marcar como pago
       if (Math.abs(valorEditado - valorOriginal) > 0.01) {
-        const { error: errPagEdit } = await sb.from('financas').update({ valor: valorEditado, status: 'pago' }).eq('id', cb.dataset.id);
+        const { error: errPagEdit } = await sb.from('financas').update({ ...updatePagamento, valor: valorEditado }).eq('id', cb.dataset.id);
         if (errPagEdit) { console.error(errPagEdit); toast('❌ Erro ao registrar pagamento: ' + errPagEdit.message); return; }
       } else {
-        const { error: errPag } = await sb.from('financas').update({ status: 'pago' }).eq('id', cb.dataset.id);
+        const { error: errPag } = await sb.from('financas').update(updatePagamento).eq('id', cb.dataset.id);
         if (errPag) { console.error(errPag); toast('❌ Erro ao registrar pagamento: ' + errPag.message); return; }
       }
     }
@@ -12966,10 +12993,12 @@ async function salvarPagamentoMembro(membroId, temDebitos) {
   } else {
     // Modo sem debitos (pagamento avulso)
     const descricao = document.getElementById('pm-desc')?.value.trim() || 'Pagamento';
-    const res = await sb.from('financas').insert({
+    const payload = {
       descricao, valor, tipo:'receita', data,
       categoria:'mensalidade', membro_id: membroId, status:'pago'
-    });
+    };
+    if (contaEl) payload.conta_bancaria_id = contaBancariaId;
+    const res = await sb.from('financas').insert(payload);
     if (res.error) { toast('Erro: ' + res.error.message); return; }
     toast('Pagamento registrado');
   }
