@@ -1032,6 +1032,22 @@ td {
 tr:last-child td { border-bottom:none; }
 tr:hover td { background:rgba(184,134,11,0.03); }
 
+/* Tabelas com descrição longa (ex.: Histórico Completo do Tronco): texto
+   quebra linha e a célula cresce — nunca cortar (o .card tem overflow:hidden). */
+.tbl-desc-wrap td {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  height: auto !important;
+}
+/* No layout empilhado do celular a célula vira flex (rótulo + valor):
+   permitir que a descrição quebre para a linha de baixo em vez de estourar. */
+@media (max-width: 599px) {
+  .tbl-desc-wrap tbody td { flex-wrap: wrap; }
+}
+
 .total-row td {
   border-top:1px solid var(--border-mid);
   font-family:'Cinzel', serif; font-weight:700;
@@ -9656,44 +9672,65 @@ function renderFinancas(access) {
   const _pago = (l) => (l.status || 'pago') === 'pago';
 
   // ── Resultado / DRE (só o que impacta resultado) ────────────────
-  // Saldo inicial e transferências internas (impacta=false) ficam de fora:
-  // não são receita/despesa operacional e não podem inflar o resultado.
-  const receitas = lancs.filter(l=>l.tipo==='receita'&&_pago(l)&&_impactaResultado(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const despesas = lancs.filter(l=>l.tipo==='despesa'&&_pago(l)&&_impactaResultado(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  // Fora do resultado: saldo inicial e transferências (impacta=false) e também
+  // o Tronco Beneficente (fundo com finalidade própria, não é receita/despesa
+  // operacional). Só pago, do período, impacta≠false e categoria≠tronco.
+  const _dre = (l) => _pago(l) && _impactaResultado(l) && l.categoria!=='tronco';
+  const receitas = lancs.filter(l=>l.tipo==='receita'&&_dre(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  const despesas = lancs.filter(l=>l.tipo==='despesa'&&_dre(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
 
-  // ── Saldo Bancário (por conta bancária real) ────────────────────
-  // = saldo inicial das contas ativas (contas_bancarias.saldo_inicial,
-  //   cadastrado em Bancos & Categorias) + movimentação PAGA vinculada a uma
-  //   conta_bancaria_id (exceto Tronco). Inclui categorias "não impacta"
-  //   (transferência interna etc.), pois o dinheiro entrou/saiu do banco.
-  //   Lançamento pago SEM conta_bancaria_id NÃO entra aqui: não é atribuível a
-  //   uma conta real (a criação/edição de lançamento passa a exigir a conta).
-  // Data-base dos saldos: contas_bancarias.saldo_inicial é o saldo REAL de cada
-  // conta NESTA data (dados_loja.ultima_atualizacao_financeira — campo usado só
-  // para exibição/controle desta tela, reaproveitado aqui como data-base). Como
-  // o saldo inicial já embute tudo até a data-base, só entram os movimentos
-  // pagos com conta cuja data é POSTERIOR (>) à data-base — senão haveria dupla
-  // contagem. Sem data-base definida, conta todos os movimentos (legado).
+  // ── Data-base dos saldos ────────────────────────────────────────
+  // contas_bancarias.saldo_inicial é o saldo REAL de cada conta na data-base
+  // (dados_loja.ultima_atualizacao_financeira). Movimentos bancários anteriores
+  // já estão embutidos no saldo inicial; só entram os com data POSTERIOR (>).
   const dataBaseSaldo = _getDadosLoja().ultima_atualizacao_financeira || null;
-  const saldoInicialContas = (DATA.contas_bancarias || [])
-    .filter(c => c.ativo)
-    .reduce((s,c)=>s+parseFloat(c.saldo_inicial||0),0);
-  const _movBancaria = (l) => _pago(l) && !!l.conta_bancaria_id && l.categoria!=='tronco'
-    && (!dataBaseSaldo || (l.data && l.data > dataBaseSaldo));
-  const recBancario  = lancs.filter(l=>l.tipo==='receita'&&_movBancaria(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const despBancario = lancs.filter(l=>l.tipo==='despesa'&&_movBancaria(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const saldoBancario = saldoInicialContas + recBancario - despBancario;
+  const _aposBase = (l) => !dataBaseSaldo || (l.data && l.data > dataBaseSaldo);
+  const _sinal    = (l) => (l.tipo==='receita' ? 1 : -1) * parseFloat(l.valor||0);
 
-  // ── Tronco Beneficente (fundo à parte, caixa não bancário) ──────
-  const recTronco = lancs.filter(l=>l.tipo==='receita'&&_pago(l)&&l.categoria==='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  // ── Saldos POR LOCAL (onde o dinheiro está fisicamente) ─────────
+  // Local = presença/tipo da conta bancária. O Tronco NÃO é local: é uma
+  // finalidade (categoria) que pode estar em qualquer local. Por isso o saldo
+  // por local NÃO filtra categoria nem impacta_resultado — conta todo o dinheiro
+  // pago que fisicamente está ali (inclusive Tronco, quando tem a conta).
+  const contasAtivas = (DATA.contas_bancarias || []).filter(c => c.ativo);
+  const _saldoLocal = (contas) => {
+    const ids = new Set(contas.map(c => c.id));
+    const ini = contas.reduce((s,c)=>s+parseFloat(c.saldo_inicial||0),0);
+    const mov = lancs.filter(l => _pago(l) && l.conta_bancaria_id && ids.has(l.conta_bancaria_id) && _aposBase(l))
+      .reduce((s,l)=>s+_sinal(l),0);
+    return ini + mov;
+  };
+  const saldoContaCorrente = _saldoLocal(contasAtivas.filter(c => c.tipo==='corrente'));
+  const saldoPoupanca      = _saldoLocal(contasAtivas.filter(c => c.tipo==='poupanca'));
+
+  // Dinheiro físico / caixa: conta(s) cadastrada(s) com tipo caixa_fisico/outra
+  // (ex.: a conta "Dinheiro"), mesma regra das bancárias — saldo_inicial +
+  // movimentos pagos com essa conta após a data-base. Lançamentos pagos SEM
+  // conta_bancaria_id são legado/incompletos e NÃO compõem este card (a conta
+  // "Dinheiro" já representa o caixa físico; somar os dois duplicaria valor).
+  const saldoDinheiro = _saldoLocal(contasAtivas.filter(c => c.tipo!=='corrente' && c.tipo!=='poupanca'));
+
+  // Saldo Bancário = só o que está em banco (Corrente + Poupança).
+  const saldoBancario = saldoContaCorrente + saldoPoupanca;
+
+  // ── Tronco Beneficente = total do FUNDO, em qualquer local ──────
+  // Visão por finalidade (categoria=tronco), independente de onde o dinheiro
+  // está: Σ lançamentos pagos desde sempre (receita − despesa). NÃO filtra
+  // conta_bancaria_id — tronco legado em espécie sem conta é história válida
+  // do fundo. O histórico foi conciliado em 09/07/2026 (mensalidade que estava
+  // classificada como tronco corrigida; juros da poupança lançados), por isso
+  // a soma simples fecha com o valor real. Transferência interna (saída num
+  // local + entrada noutro, ambas tronco) soma zero aqui, só muda a
+  // localização. NÃO é somado ao Saldo Geral (já está embutido no local —
+  // Dinheiro/CC/Poupança).
+  const recTronco  = lancs.filter(l=>l.tipo==='receita'&&_pago(l)&&l.categoria==='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const despTronco = lancs.filter(l=>l.tipo==='despesa'&&_pago(l)&&l.categoria==='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const saldoTroncoTotal = recTronco - despTronco;
 
-  // ── Saldo Geral = saldo das contas bancárias (SEM Tronco) ───────
-  // Por decisão da Loja, o Saldo Geral representa apenas o dinheiro nas contas
-  // bancárias reais (= Saldo Bancário). O Tronco Beneficente é fundo à parte e
-  // NÃO soma aqui — aparece só no seu próprio card.
-  const saldo = saldoBancario;
+  // ── Saldo Geral = todo o dinheiro da Loja, por localização ──────
+  // Conta Corrente + Poupança + Dinheiro físico. O Tronco NÃO entra de novo:
+  // já está dentro do local onde o dinheiro fisicamente está.
+  const saldo = saldoContaCorrente + saldoPoupanca + saldoDinheiro;
   // "A Receber/Pagar" — apenas previsão/pendências (agendado + aberto). NÃO entra
   // em Receitas/Despesas Pagas, Resultado do mês, Saldo Bancário/Geral nem DRE.
   const totalAgendado = lancs.filter(l=>l.status==='agendado').reduce((s,l)=>s+parseFloat(l.valor||0),0);
@@ -9701,9 +9738,8 @@ function renderFinancas(access) {
 
   // ── Totais do mês (realizado, só pago e impacta resultado) ──────
   const finMes = lancs.filter(l=>l.data?.startsWith(`${anoAtual}-${mesAtual}`));
-  const recMes  = finMes.filter(l=>l.tipo==='receita'&&l.status==='pago'&&_impactaResultado(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const despMes = finMes.filter(l=>l.tipo==='despesa'&&l.status==='pago'&&_impactaResultado(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const resultadoMes = recMes - despMes; // Resultado do mês = Receitas Pagas − Despesas Pagas
+  const recMes  = finMes.filter(l=>l.tipo==='receita'&&l.status==='pago'&&_impactaResultado(l)&&l.categoria!=='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  const despMes = finMes.filter(l=>l.tipo==='despesa'&&l.status==='pago'&&_impactaResultado(l)&&l.categoria!=='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
 
   // ── Previsão de caixa — MÊS CORRENTE ─────────────────────────
   const fimMes = new Date(anoAtual, hoje.getMonth()+1, 0).toISOString().split('T')[0];
@@ -9897,12 +9933,19 @@ function renderFinancas(access) {
     <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px">
       <div class="stat-card"><div class="stat-label">Receitas Pagas</div><div class="stat-value" style="color:var(--green);font-size:18px">${fmtVal(recMes)}</div><div class="stat-change up">Total: ${fmtVal(receitas)}</div></div>
       <div class="stat-card"><div class="stat-label">Despesas Pagas</div><div class="stat-value" style="color:var(--red);font-size:18px">${fmtVal(despMes)}</div><div class="stat-change down">Total: ${fmtVal(despesas)}</div></div>
-      <div class="stat-card"><div class="stat-label">Resultado do Mês</div><div class="stat-value" style="color:${resultadoMes>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(resultadoMes)}</div><div class="stat-change" style="color:var(--text-muted)">Receitas − Despesas pagas do mês</div></div>
-    </div>
-    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
-      <div class="stat-card" style="border-left:3px solid #1B5EA0"><div class="stat-label">Saldo Bancário / Geral</div><div class="stat-value" style="color:${saldoBancario>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoBancario)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial (data-base) + mov. pagas c/ conta</div></div>
-      <div class="stat-card" style="border-left:3px solid #8B6000"><div class="stat-label">Tronco Benef.</div><div class="stat-value" style="color:${saldoTroncoTotal>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoTroncoTotal)}</div><div class="stat-change" style="color:var(--text-muted)">Investimento/Reserva</div></div>
       <div class="stat-card"><div class="stat-label">A Receber/Pagar</div><div class="stat-value" style="color:#1B5EA0;font-size:18px">${fmtVal(totalAgendado+totalAberto)}</div><div class="stat-change" style="color:#1B5EA0">${fmtVal(totalAgendado)} agend. / ${fmtVal(totalAberto)} aberto</div></div>
+    </div>
+    <!-- LINHA 2: saldos por LOCAL (onde o dinheiro está) -->
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px">
+      <div class="stat-card" style="border-left:3px solid #1B5EA0"><div class="stat-label">Conta Corrente</div><div class="stat-value" style="color:${saldoContaCorrente>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoContaCorrente)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial + mov. após data-base</div></div>
+      <div class="stat-card" style="border-left:3px solid #2A7A3A"><div class="stat-label">Poupança</div><div class="stat-value" style="color:${saldoPoupanca>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoPoupanca)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial + mov. após data-base</div></div>
+      <div class="stat-card" style="border-left:3px solid #A05A00"><div class="stat-label">Dinheiro físico</div><div class="stat-value" style="color:${saldoDinheiro>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoDinheiro)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial + mov. após data-base</div></div>
+    </div>
+    <!-- LINHA 3: resumo (Bancário / Geral / Tronco) -->
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+      <div class="stat-card" style="border-left:3px solid #1B5EA0"><div class="stat-label">Saldo Bancário</div><div class="stat-value" style="color:${saldoBancario>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoBancario)}</div><div class="stat-change" style="color:var(--text-muted)">Conta Corrente + Poupança</div></div>
+      <div class="stat-card"><div class="stat-label">Saldo Geral</div><div class="stat-value" style="color:${saldo>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldo)}</div><div class="stat-change" style="color:var(--text-muted)">CC + Poupança + Dinheiro</div></div>
+      <div class="stat-card" style="border-left:3px solid #8B6000"><div class="stat-label">Tronco Benef.</div><div class="stat-value" style="color:${saldoTroncoTotal>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoTroncoTotal)}</div><div class="stat-change" style="color:var(--text-muted)">Fundo rastreável — em qualquer local</div></div>
     </div>
 
 
@@ -16931,7 +16974,7 @@ function mostrarRelTronco() {
       <table><thead><tr><th>Data</th><th>Sessão</th><th>Local</th><th>Arrecadado</th></tr></thead>
       <tbody>${linhasS}</tbody></table>
       <div class="rel-section-title" style="margin-top:20px">Histórico Completo de Lançamentos</div>
-      <table><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr></thead>
+      <table class="tbl-desc-wrap"><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr></thead>
       <tbody>${linhasAll}</tbody></table>
       <div style="padding:14px 0 4px;font-size:11px;color:var(--text-muted);font-style:italic">
         💡 Para lançar no Tronco, acesse o menu <strong>Finanças</strong> → <strong>＋ Novo Lançamento</strong> → selecione a categoria <strong>Tronco Benef.</strong> e vincule à sessão correspondente.
