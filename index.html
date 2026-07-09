@@ -1032,6 +1032,22 @@ td {
 tr:last-child td { border-bottom:none; }
 tr:hover td { background:rgba(184,134,11,0.03); }
 
+/* Tabelas com descrição longa (ex.: Histórico Completo do Tronco): texto
+   quebra linha e a célula cresce — nunca cortar (o .card tem overflow:hidden). */
+.tbl-desc-wrap td {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  height: auto !important;
+}
+/* No layout empilhado do celular a célula vira flex (rótulo + valor):
+   permitir que a descrição quebre para a linha de baixo em vez de estourar. */
+@media (max-width: 599px) {
+  .tbl-desc-wrap tbody td { flex-wrap: wrap; }
+}
+
 .total-row td {
   border-top:1px solid var(--border-mid);
   font-family:'Cinzel', serif; font-weight:700;
@@ -8811,6 +8827,9 @@ async function salvarLancamento() {
 
   if (!descricao || !valor || !data) { toast('Preencha todos os campos obrigatórios'); return; }
 
+  // Pago que mexe em conta bancária exige conta (Tronco é isento).
+  if (_faltaContaBancariaPago(status, categoria, conta_bancaria_id)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
+
   // Fase 3A: data_vencimento depende da flag de auto-sync.
   // - Se o usuário tocou em f-data-venc (_dataVencTocado=true) e há valor, usa.
   // - Caso contrário, espelha 'data' (que pode ter sido reescrita pelo bloco
@@ -8914,8 +8933,12 @@ async function executarPagamentoAgendado(lancId) {
   const dataPag = document.getElementById('pag-data-confirm')?.value;
   if (!dataPag) { toast('Informe a data do pagamento'); return; }
   const contaEl = document.getElementById('pag-conta-confirm');
+  const contaVal = contaEl ? (contaEl.value || null) : null;
+  // Confirmar pagamento sempre gera status 'pago'; exigir conta (Tronco isento).
+  const lancAgendado = DATA.financas.find(l => l.id === lancId);
+  if (_faltaContaBancariaPago('pago', lancAgendado?.categoria, contaVal)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
   const update = { status: 'pago', data: dataPag };
-  if (contaEl) update.conta_bancaria_id = contaEl.value || null;
+  if (contaEl) update.conta_bancaria_id = contaVal;
   const res = await sb.from('financas').update(update).eq('id', lancId);
   if (res.error) { toast('Erro: ' + res.error.message); return; }
   toast('Pagamento confirmado!');
@@ -9092,6 +9115,9 @@ async function salvarEdicaoLancamento(lancId) {
   // _temContasBancarias() gate o select de conta.
   const elConta = document.getElementById('ed-conta-bancaria');
   if (elConta) update.conta_bancaria_id = elConta.value || null;
+  // Pago que mexe em conta bancária exige conta (Tronco isento). Só valida se o
+  // select de conta está presente (senão não há como escolher nesta tela).
+  if (elConta && _faltaContaBancariaPago(status, categoria, update.conta_bancaria_id)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
   const elForma = document.getElementById('ed-forma-pagamento');
   if (elForma) update.forma_pagamento = elForma.value || null;
   const elVenc  = document.getElementById('ed-data-venc');
@@ -9195,6 +9221,20 @@ function _contaPagamentoPadraoId(lanc=null) {
     || _contaBancariaOperacionalPadrao(DATA.contas_bancarias || [])?.id
     || '';
 }
+
+// Regra: lançamento PAGO que movimenta conta bancária exige conta_bancaria_id,
+// para não voltar a criar pagamento sem conta (o Saldo Bancário só soma pagos
+// com conta). Isenções: status não-pago (aberto/agendado ficam livres) e Tronco
+// Beneficente (fundo não bancário / caixa à parte). Só vale quando há contas
+// cadastradas — sem contas não há o que exigir. Retorna true quando FALTA a
+// conta e a gravação deve ser bloqueada.
+function _faltaContaBancariaPago(status, categoria, contaBancariaId) {
+  if ((status || 'pago') !== 'pago') return false;
+  if (categoria === 'tronco') return false;
+  if (!_temContasBancarias()) return false;
+  return !contaBancariaId;
+}
+const _MSG_CONTA_OBRIGATORIA = '⛔ Lançamento pago precisa de uma conta bancária. Selecione a conta.';
 
 // ══════════════════════════════════════════════════════════════════════════
 // FASE 3A — forma_pagamento + data_vencimento + sublinha no extrato
@@ -9455,7 +9495,7 @@ function abrirModalLancamento(prefCat='') {
             <label class="lbl">Conta Bancária <span style="font-weight:400;color:var(--text-muted);font-size:11px">(opcional)</span></label>
             <select id="f-conta-bancaria" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)">
               <option value="">— Não vincular —</option>
-              ${_buildContasOptions()}
+              ${_buildContasOptions(_contaPagamentoPadraoId())}
             </select>
             <div style="font-size:10px;color:var(--text-muted);font-style:italic;margin-top:3px">
               Indique onde o dinheiro saiu/entrou. Pode deixar em branco e vincular depois.
@@ -9552,8 +9592,8 @@ function definirDataAtualizacaoFinanceira() {
       <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:8px;width:340px;overflow:hidden">
         <div style="height:3px;background:linear-gradient(90deg,var(--gold-dark),var(--gold-rich),var(--gold-light),var(--gold-dark))"></div>
         <div style="padding:24px 28px">
-          <div class="fc" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:16px">📋 Data de Atualização Financeira</div>
-          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px">Data em que os dados foram atualizados:</label>
+          <div class="fc" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:16px">📋 Data-base dos Saldos</div>
+          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px">Data em que o saldo inicial das contas reflete o saldo real. A partir dela, os lançamentos pagos com conta entram no Saldo Bancário:</label>
           <input type="date" id="input-dt-atualizacao" value="${atual}" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text);box-sizing:border-box">
           <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end">
             <button class="btn" onclick="fecharModal()">Cancelar</button>
@@ -9570,7 +9610,7 @@ function salvarDataAtualizacaoFinanceira() {
   if (!val) { toast('⚠️ Selecione uma data'); return; }
   _salvarDadosLoja({ ..._getDadosLoja(), ultima_atualizacao_financeira: val });
   fecharModal();
-  toast('✅ Data de atualização salva!');
+  toast('✅ Data-base dos saldos salva!');
   renderFinancas(ROLES[currentRole].access['financas'] || 'full');
 }
 
@@ -9619,24 +9659,87 @@ function renderFinancas(access) {
   const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   const lancs = DATA.financas;
 
-  // ── Totais gerais ──────────────────────────────────────────────
-  const receitas = lancs.filter(l=>l.tipo==='receita'&&(l.status||'pago')==='pago').reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const despesas = lancs.filter(l=>l.tipo==='despesa'&&(l.status||'pago')==='pago').reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const saldo = receitas - despesas;
-  // Saldo Bancario (sem tronco) e Tronco separado
-  const recSemTronco = lancs.filter(l=>l.tipo==='receita'&&(l.status||'pago')==='pago'&&l.categoria!=='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const despSemTronco = lancs.filter(l=>l.tipo==='despesa'&&(l.status||'pago')==='pago'&&l.categoria!=='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const saldoBancario = recSemTronco - despSemTronco;
-  const recTronco = lancs.filter(l=>l.tipo==='receita'&&(l.status||'pago')==='pago'&&l.categoria==='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const despTronco = lancs.filter(l=>l.tipo==='despesa'&&(l.status||'pago')==='pago'&&l.categoria==='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  // ── Helpers de classificação ────────────────────────────────────
+  // impacta_resultado vive em categorias_financeiras (casado pelo slug do
+  // lançamento). Categoria "⊘ não impacta" (ex.: transferência interna, aporte
+  // de saldo inicial) NÃO entra no resultado/DRE, mas ENTRA no saldo bancário —
+  // o dinheiro se moveu de fato entre/para as contas. Categoria legada não
+  // cadastrada (mensalidade, evento, tronco, outros) impacta por padrão.
+  const _impactaResultado = (l) => {
+    const c = (DATA.categorias_financeiras || []).find(x => x.slug === l.categoria);
+    return c ? c.impacta_resultado !== false : true;
+  };
+  const _pago = (l) => (l.status || 'pago') === 'pago';
+
+  // ── Resultado / DRE (só o que impacta resultado) ────────────────
+  // Fora do resultado: saldo inicial e transferências (impacta=false) e também
+  // o Tronco Beneficente (fundo com finalidade própria, não é receita/despesa
+  // operacional). Só pago, do período, impacta≠false e categoria≠tronco.
+  const _dre = (l) => _pago(l) && _impactaResultado(l) && l.categoria!=='tronco';
+  const receitas = lancs.filter(l=>l.tipo==='receita'&&_dre(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  const despesas = lancs.filter(l=>l.tipo==='despesa'&&_dre(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
+
+  // ── Data-base dos saldos ────────────────────────────────────────
+  // contas_bancarias.saldo_inicial é o saldo REAL de cada conta na data-base
+  // (dados_loja.ultima_atualizacao_financeira). Movimentos bancários anteriores
+  // já estão embutidos no saldo inicial; só entram os com data POSTERIOR (>).
+  const dataBaseSaldo = _getDadosLoja().ultima_atualizacao_financeira || null;
+  const _aposBase = (l) => !dataBaseSaldo || (l.data && l.data > dataBaseSaldo);
+  const _sinal    = (l) => (l.tipo==='receita' ? 1 : -1) * parseFloat(l.valor||0);
+
+  // ── Saldos POR LOCAL (onde o dinheiro está fisicamente) ─────────
+  // Local = presença/tipo da conta bancária. O Tronco NÃO é local: é uma
+  // finalidade (categoria) que pode estar em qualquer local. Por isso o saldo
+  // por local NÃO filtra categoria nem impacta_resultado — conta todo o dinheiro
+  // pago que fisicamente está ali (inclusive Tronco, quando tem a conta).
+  const contasAtivas = (DATA.contas_bancarias || []).filter(c => c.ativo);
+  const _saldoLocal = (contas) => {
+    const ids = new Set(contas.map(c => c.id));
+    const ini = contas.reduce((s,c)=>s+parseFloat(c.saldo_inicial||0),0);
+    const mov = lancs.filter(l => _pago(l) && l.conta_bancaria_id && ids.has(l.conta_bancaria_id) && _aposBase(l))
+      .reduce((s,l)=>s+_sinal(l),0);
+    return ini + mov;
+  };
+  const saldoContaCorrente = _saldoLocal(contasAtivas.filter(c => c.tipo==='corrente'));
+  const saldoPoupanca      = _saldoLocal(contasAtivas.filter(c => c.tipo==='poupanca'));
+
+  // Dinheiro físico / caixa: conta(s) cadastrada(s) com tipo caixa_fisico/outra
+  // (ex.: a conta "Dinheiro"), mesma regra das bancárias — saldo_inicial +
+  // movimentos pagos com essa conta após a data-base. Lançamentos pagos SEM
+  // conta_bancaria_id são legado/incompletos e NÃO compõem este card (a conta
+  // "Dinheiro" já representa o caixa físico; somar os dois duplicaria valor).
+  const saldoDinheiro = _saldoLocal(contasAtivas.filter(c => c.tipo!=='corrente' && c.tipo!=='poupanca'));
+
+  // Saldo Bancário = só o que está em banco (Corrente + Poupança).
+  const saldoBancario = saldoContaCorrente + saldoPoupanca;
+
+  // ── Tronco Beneficente = total do FUNDO, em qualquer local ──────
+  // Visão por finalidade (categoria=tronco), independente de onde o dinheiro
+  // está: Σ lançamentos pagos desde sempre (receita − despesa). NÃO filtra
+  // conta_bancaria_id — tronco legado em espécie sem conta é história válida
+  // do fundo. O histórico foi conciliado em 09/07/2026 (mensalidade que estava
+  // classificada como tronco corrigida; juros da poupança lançados), por isso
+  // a soma simples fecha com o valor real. Transferência interna (saída num
+  // local + entrada noutro, ambas tronco) soma zero aqui, só muda a
+  // localização. NÃO é somado ao Saldo Geral (já está embutido no local —
+  // Dinheiro/CC/Poupança).
+  const recTronco  = lancs.filter(l=>l.tipo==='receita'&&_pago(l)&&l.categoria==='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  const despTronco = lancs.filter(l=>l.tipo==='despesa'&&_pago(l)&&l.categoria==='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const saldoTroncoTotal = recTronco - despTronco;
+
+  // ── Saldo Geral = todo o dinheiro da Loja, por localização ──────
+  // Conta Corrente + Poupança + Dinheiro físico. O Tronco NÃO entra de novo:
+  // já está dentro do local onde o dinheiro fisicamente está.
+  const saldo = saldoContaCorrente + saldoPoupanca + saldoDinheiro;
+  // "A Receber/Pagar" — apenas previsão/pendências (agendado + aberto). NÃO entra
+  // em Receitas/Despesas Pagas, Resultado do mês, Saldo Bancário/Geral nem DRE.
   const totalAgendado = lancs.filter(l=>l.status==='agendado').reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const totalAberto = lancs.filter(l=>l.status==='aberto').reduce((s,l)=>s+parseFloat(l.valor||0),0);
 
-  // ── Totais do mês ──────────────────────────────────────────────
+  // ── Totais do mês (realizado, só pago e impacta resultado) ──────
   const finMes = lancs.filter(l=>l.data?.startsWith(`${anoAtual}-${mesAtual}`));
-  const recMes  = finMes.filter(l=>l.tipo==='receita'&&l.status==='pago').reduce((s,l)=>s+parseFloat(l.valor||0),0);
-  const despMes = finMes.filter(l=>l.tipo==='despesa'&&l.status==='pago').reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  const recMes  = finMes.filter(l=>l.tipo==='receita'&&l.status==='pago'&&_impactaResultado(l)&&l.categoria!=='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  const despMes = finMes.filter(l=>l.tipo==='despesa'&&l.status==='pago'&&_impactaResultado(l)&&l.categoria!=='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
 
   // ── Previsão de caixa — MÊS CORRENTE ─────────────────────────
   const fimMes = new Date(anoAtual, hoje.getMonth()+1, 0).toISOString().split('T')[0];
@@ -9788,7 +9891,7 @@ function renderFinancas(access) {
       const dtAtual = _getDadosLoja().ultima_atualizacao_financeira;
       const dtFmt = dtAtual ? fmtData(dtAtual) : 'Não definida';
       return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:8px 16px;background:rgba(184,134,11,0.06);border:1px solid rgba(184,134,11,0.2);border-radius:4px">
-        <span style="font-size:12px;color:var(--text-muted)">📋 Última atualização dos dados: <strong style="color:var(--text)">${dtFmt}</strong></span>
+        <span style="font-size:12px;color:var(--text-muted)">📋 Data-base dos saldos: <strong style="color:var(--text)">${dtFmt}</strong> <span style="font-style:italic">(saldo inicial das contas é o saldo real nesta data)</span></span>
         ${(canEdit || currentRole==='admin')?`<button class="btn" onclick="definirDataAtualizacaoFinanceira()" style="padding:2px 10px;font-size:11px;margin-left:auto">✏️ Definir</button>`:''}
       </div>`;
     })()}
@@ -9830,12 +9933,19 @@ function renderFinancas(access) {
     <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px">
       <div class="stat-card"><div class="stat-label">Receitas Pagas</div><div class="stat-value" style="color:var(--green);font-size:18px">${fmtVal(recMes)}</div><div class="stat-change up">Total: ${fmtVal(receitas)}</div></div>
       <div class="stat-card"><div class="stat-label">Despesas Pagas</div><div class="stat-value" style="color:var(--red);font-size:18px">${fmtVal(despMes)}</div><div class="stat-change down">Total: ${fmtVal(despesas)}</div></div>
-      <div class="stat-card"><div class="stat-label">Saldo Geral</div><div class="stat-value" style="color:${saldo>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldo)}</div><div class="stat-change" style="color:${saldoPrev>=0?'var(--green)':'var(--red)'}">Prev. 30d: ${fmtVal(saldoPrev)}</div></div>
-    </div>
-    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
-      <div class="stat-card" style="border-left:3px solid #1B5EA0"><div class="stat-label">Saldo Bancario</div><div class="stat-value" style="color:${saldoBancario>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoBancario)}</div><div class="stat-change" style="color:var(--text-muted)">Sem tronco benef.</div></div>
-      <div class="stat-card" style="border-left:3px solid #8B6000"><div class="stat-label">Tronco Benef.</div><div class="stat-value" style="color:${saldoTroncoTotal>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoTroncoTotal)}</div><div class="stat-change" style="color:var(--text-muted)">Investimento/Reserva</div></div>
       <div class="stat-card"><div class="stat-label">A Receber/Pagar</div><div class="stat-value" style="color:#1B5EA0;font-size:18px">${fmtVal(totalAgendado+totalAberto)}</div><div class="stat-change" style="color:#1B5EA0">${fmtVal(totalAgendado)} agend. / ${fmtVal(totalAberto)} aberto</div></div>
+    </div>
+    <!-- LINHA 2: saldos por LOCAL (onde o dinheiro está) -->
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px">
+      <div class="stat-card" style="border-left:3px solid #1B5EA0"><div class="stat-label">Conta Corrente</div><div class="stat-value" style="color:${saldoContaCorrente>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoContaCorrente)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial + mov. após data-base</div></div>
+      <div class="stat-card" style="border-left:3px solid #2A7A3A"><div class="stat-label">Poupança</div><div class="stat-value" style="color:${saldoPoupanca>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoPoupanca)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial + mov. após data-base</div></div>
+      <div class="stat-card" style="border-left:3px solid #A05A00"><div class="stat-label">Dinheiro físico</div><div class="stat-value" style="color:${saldoDinheiro>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoDinheiro)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial + mov. após data-base</div></div>
+    </div>
+    <!-- LINHA 3: resumo (Bancário / Geral / Tronco) -->
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+      <div class="stat-card" style="border-left:3px solid #1B5EA0"><div class="stat-label">Saldo Bancário</div><div class="stat-value" style="color:${saldoBancario>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoBancario)}</div><div class="stat-change" style="color:var(--text-muted)">Conta Corrente + Poupança</div></div>
+      <div class="stat-card"><div class="stat-label">Saldo Geral</div><div class="stat-value" style="color:${saldo>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldo)}</div><div class="stat-change" style="color:var(--text-muted)">CC + Poupança + Dinheiro</div></div>
+      <div class="stat-card" style="border-left:3px solid #8B6000"><div class="stat-label">Tronco Benef.</div><div class="stat-value" style="color:${saldoTroncoTotal>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoTroncoTotal)}</div><div class="stat-change" style="color:var(--text-muted)">Fundo rastreável — em qualquer local</div></div>
     </div>
 
 
@@ -10976,6 +11086,12 @@ function abrirModalAgape() {
               <input id="agape-data" type="date" value="${hoje}" ${inp}>
             </div>
 
+            ${_temContasBancarias() ? `<div>
+              <label class="lbl">Conta Bancária (da despesa)</label>
+              <select id="agape-conta-bancaria" ${inp}>${_buildContasOptions(_contaPagamentoPadraoId())}</select>
+              <div style="font-size:10px;color:var(--text-muted);font-style:italic;margin-top:3px">Conta de onde saiu o pagamento do ágape. Os rateios dos irmãos entram como "em aberto".</div>
+            </div>` : ''}
+
             <!-- Preview do rateio -->
             <div id="agape-preview" style="background:rgba(107,58,0,0.04);border:1px solid rgba(107,58,0,0.2);border-radius:4px;padding:14px 16px;display:none">
               <div id="agape-preview-content"></div>
@@ -11067,8 +11183,14 @@ async function lancarAgape() {
   if (!participantes.length) { toast('Nenhum participante encontrado'); return; }
 
   const valPorCabeca = parseFloat((valor / participantes.length).toFixed(2));
+  // A despesa do ágape nasce paga: exigir conta bancária de onde saiu o dinheiro.
+  const contaAgapeEl = document.getElementById('agape-conta-bancaria');
+  const contaAgape = contaAgapeEl ? (contaAgapeEl.value || null) : null;
+  if (_faltaContaBancariaPago('pago', 'agape', contaAgape)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
   // Lançar a despesa total
-  const { error: errDespAgape } = await sb.from('financas').insert({ descricao, valor, tipo:'despesa', data, categoria:'agape', status:'pago' });
+  const despAgape = { descricao, valor, tipo:'despesa', data, categoria:'agape', status:'pago' };
+  if (contaAgape) despAgape.conta_bancaria_id = contaAgape;
+  const { error: errDespAgape } = await sb.from('financas').insert(despAgape);
   if (errDespAgape) { console.error(errDespAgape); toast('❌ Erro ao registrar despesa: ' + errDespAgape.message); return; }
   // Lançar o débito individual para cada obreiro
   const debitos = participantes.map(m=>({
@@ -12784,7 +12906,7 @@ async function renderMeuFinanceiro() {
     ${(()=>{
       const dtAtual = _getDadosLoja().ultima_atualizacao_financeira;
       if (!dtAtual) return '';
-      return `<div style="text-align:right;margin:-6px 0 12px;font-size:13px;color:var(--text-muted)">📋 Última atualização Financeira: <strong>${fmtData(dtAtual)}</strong></div>`;
+      return `<div style="text-align:right;margin:-6px 0 12px;font-size:13px;color:var(--text-muted)">📋 Data-base dos saldos: <strong>${fmtData(dtAtual)}</strong></div>`;
     })()}
 
     ${secaoDebitos}
@@ -12959,6 +13081,8 @@ async function salvarPagamentoMembro(membroId, temDebitos) {
   const contaEl = document.getElementById('pm-conta-bancaria');
   const contaBancariaId = contaEl ? (contaEl.value || null) : null;
   if (!valor || !data) { toast('Preencha valor e data'); return; }
+  // Pagamento de débito/irmão gera lançamento 'pago' (nunca Tronco): exigir conta.
+  if (_faltaContaBancariaPago('pago', null, contaBancariaId)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
 
   if (temDebitos) {
     // Modo com debitos selecionaveis
@@ -16850,7 +16974,7 @@ function mostrarRelTronco() {
       <table><thead><tr><th>Data</th><th>Sessão</th><th>Local</th><th>Arrecadado</th></tr></thead>
       <tbody>${linhasS}</tbody></table>
       <div class="rel-section-title" style="margin-top:20px">Histórico Completo de Lançamentos</div>
-      <table><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr></thead>
+      <table class="tbl-desc-wrap"><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr></thead>
       <tbody>${linhasAll}</tbody></table>
       <div style="padding:14px 0 4px;font-size:11px;color:var(--text-muted);font-style:italic">
         💡 Para lançar no Tronco, acesse o menu <strong>Finanças</strong> → <strong>＋ Novo Lançamento</strong> → selecione a categoria <strong>Tronco Benef.</strong> e vincule à sessão correspondente.
