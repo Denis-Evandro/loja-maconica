@@ -3865,6 +3865,17 @@ function renderBancosCategorias() {
 // ══════════════════════════════════════════════════════════════════════════
 
 let _ofxPreview = null; // última leitura: { contaId, arquivo, meta, linhas, dedup }
+let _ofxImportacoes = []; // importações recentes da conta selecionada
+
+function _contaBancariaOperacionalPadrao(contas) {
+  const ativas = (contas || []).filter(c => c && c.ativo !== false);
+  const texto = c => _ofxNormalizar([c.nome, c.tipo, c.conta, c.instituicao].filter(Boolean).join(' '));
+  return ativas.find(c => {
+    const t = texto(c);
+    return (t.includes('CONTA CORRENTE') || t.includes('CORRENTE') || t.includes('MOVIMENTO'))
+      && !t.includes('POUP');
+  }) || ativas.find(c => !texto(c).includes('POUP')) || ativas[0] || null;
+}
 
 async function abrirImportarOfx() {
   if (!_podeEditarBancos()) { toast('⛔ Sem permissão'); return; }
@@ -4142,9 +4153,130 @@ async function _ofxConfirmarImportacao() {
     _ofxPreview.resultado = data || {};
     toast(`✅ Importado: ${_ofxPreview.resultado.total_inseridas || 0} nova(s), ${_ofxPreview.resultado.total_duplicadas || 0} já existente(s)`);
     _renderOfxPreview();
+    _ofxCarregarImportacoes(contaId);
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = '✓ Confirmar importação'; btn.style.opacity = '1'; }
     toast('❌ Falha ao importar: ' + (e?.message || e?.code || 'erro desconhecido'));
+  }
+}
+
+function _ofxContaMudou(selEl) {
+  _ofxPreview = null;
+  const file = document.getElementById('ofx-file');
+  const res = document.getElementById('ofx-preview-resultado');
+  if (file) file.value = '';
+  if (res) res.innerHTML = '';
+  _ofxCarregarImportacoes(selEl.value);
+}
+
+async function _ofxCarregarImportacoes(contaId) {
+  const el = document.getElementById('ofx-importacoes-lista');
+  if (!el || !contaId) return;
+  el.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:12px">Carregando importações...</div>';
+  try {
+    const { data: imports, error: errImports } = await sb.from('importacoes_ofx')
+      .select('id,conta_bancaria_id,arquivo_nome,periodo_inicio,periodo_fim,total_linhas,total_inseridas,total_duplicadas,criado_em')
+      .eq('conta_bancaria_id', contaId)
+      .order('criado_em', { ascending: false })
+      .limit(12);
+    if (errImports) throw errImports;
+
+    const ids = (imports || []).map(i => i.id);
+    let linhas = [];
+    if (ids.length) {
+      const { data: ext, error: errExt } = await sb.from('extratos_bancarios')
+        .select('importacao_id,status_conciliacao')
+        .in('importacao_id', ids);
+      if (errExt) throw errExt;
+      linhas = ext || [];
+    }
+
+    const contagens = {};
+    linhas.forEach(l => {
+      const c = contagens[l.importacao_id] || { pendente: 0, conciliado: 0, ignorado: 0 };
+      c[l.status_conciliacao] = (c[l.status_conciliacao] || 0) + 1;
+      contagens[l.importacao_id] = c;
+    });
+
+    _ofxImportacoes = (imports || []).map(i => ({
+      ...i,
+      _counts: contagens[i.id] || { pendente: 0, conciliado: 0, ignorado: 0 },
+    }));
+    _renderOfxImportacoes();
+  } catch (e) {
+    el.innerHTML = `<div style="padding:12px;color:#B00020;font-size:12px">Não foi possível carregar importações: ${_esc(e?.message || String(e))}</div>`;
+  }
+}
+
+function _renderOfxImportacoes() {
+  const el = document.getElementById('ofx-importacoes-lista');
+  if (!el) return;
+  if (!_ofxImportacoes.length) {
+    el.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:12px">Nenhuma importação registrada para esta conta.</div>';
+    return;
+  }
+
+  const rows = _ofxImportacoes.map(i => {
+    const c = i._counts || {};
+    const conciliadas = c.conciliado || 0;
+    const podeCancelar = conciliadas === 0;
+    const status = [
+      `${c.pendente || 0} pendente(s)`,
+      `${c.ignorado || 0} ignorada(s)`,
+      `${conciliadas} conciliada(s)`,
+    ].join(' · ');
+    const btn = podeCancelar
+      ? `<button class="btn" onclick="_ofxCancelarImportacao('${i.id}')" style="padding:4px 10px;font-size:11px;border-color:#B00020;color:#B00020">Cancelar</button>`
+      : `<button class="btn" disabled title="Desfaça as conciliações antes de cancelar" style="padding:4px 10px;font-size:11px;opacity:0.45">Cancelar</button>`;
+    return `<tr>
+      <td style="padding:7px 8px;border-bottom:1px solid var(--border);font-size:12px">${_esc(i.arquivo_nome || 'OFX')}</td>
+      <td style="padding:7px 8px;border-bottom:1px solid var(--border);font-size:12px;white-space:nowrap">${fmtData(i.periodo_inicio)} - ${fmtData(i.periodo_fim)}</td>
+      <td style="padding:7px 8px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-muted)">${status}</td>
+      <td style="padding:7px 8px;border-bottom:1px solid var(--border);font-size:12px;white-space:nowrap">${fmtData((i.criado_em || '').slice(0,10))}</td>
+      <td style="padding:7px 8px;border-bottom:1px solid var(--border);text-align:right">${btn}</td>
+    </tr>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="card" style="padding:16px;margin-top:16px">
+      <div style="font-weight:700;color:var(--navy);margin-bottom:4px">Importações desta conta</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px">Cancele apenas arquivos enviados na conta errada ou no período errado. Linhas conciliadas precisam ser desfeitas antes.</div>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="text-align:left;font-size:10px;letter-spacing:0.06em;color:var(--text-muted)">
+            <th style="padding:6px 8px">ARQUIVO</th><th style="padding:6px 8px">PERÍODO</th>
+            <th style="padding:6px 8px">LINHAS</th><th style="padding:6px 8px">IMPORTADO</th>
+            <th style="padding:6px 8px;text-align:right">AÇÃO</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+async function _ofxCancelarImportacao(importacaoId) {
+  const imp = _ofxImportacoes.find(i => i.id === importacaoId);
+  if (!imp) return;
+  const motivo = prompt(`Motivo para cancelar a importação "${imp.arquivo_nome}" (obrigatório):`, 'Arquivo importado na conta errada');
+  if (motivo === null) return;
+  if (!motivo.trim()) { toast('⚠️ Motivo é obrigatório'); return; }
+  const ok = confirm(`Cancelar esta importação?\n\nArquivo: ${imp.arquivo_nome}\nPeríodo: ${fmtData(imp.periodo_inicio)} a ${fmtData(imp.periodo_fim)}\n\nAs linhas pendentes/ignoradas sairão da conciliação. Esta ação fica auditada.`);
+  if (!ok) return;
+  try {
+    const { data, error } = await sb.rpc('cancelar_importacao_ofx', {
+      p_importacao_id: importacaoId,
+      p_motivo: motivo.trim(),
+    });
+    if (error) throw error;
+    toast(`Importação cancelada: ${data?.total_linhas || 0} linha(s) removida(s)`);
+    const contaSel = document.getElementById('ofx-conta-sel');
+    _ofxPreview = null;
+    const res = document.getElementById('ofx-preview-resultado');
+    if (res) res.innerHTML = '';
+    await _ofxCarregarImportacoes(contaSel ? contaSel.value : imp.conta_bancaria_id);
+  } catch (e) {
+    toast('❌ Falha ao cancelar: ' + (e?.message || e?.code || 'erro desconhecido'));
   }
 }
 
@@ -4153,8 +4285,9 @@ function renderImportarOfx() {
   if (!el) return;
   if (!_podeEditarBancos()) { el.innerHTML = accessDenied('Importar Extrato'); return; }
   const contas = (DATA.contas_bancarias || []).filter(c => c.ativo);
+  const contaPadrao = _contaBancariaOperacionalPadrao(contas);
   const opts = contas.map(c =>
-    `<option value="${c.id}">${_esc(c.nome)}${c.conta ? ` — Cc. ${_esc(c.conta)}` : ''}</option>`
+    `<option value="${c.id}" ${contaPadrao && c.id === contaPadrao.id ? 'selected' : ''}>${_esc(c.nome)}${c.conta ? ` — Cc. ${_esc(c.conta)}` : ''}</option>`
   ).join('');
   el.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
@@ -4175,7 +4308,7 @@ function renderImportarOfx() {
     ${contas.length ? `
     <div class="card" style="padding:16px;margin-bottom:16px">
       <label style="display:block;font-size:11px;font-weight:700;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:6px">CONTA BANCÁRIA</label>
-      <select id="ofx-conta-sel" style="width:100%;max-width:420px;padding:8px 10px;border:1px solid var(--border-mid);border-radius:3px;background:var(--cream);font-size:14px;margin-bottom:14px">
+      <select id="ofx-conta-sel" onchange="_ofxContaMudou(this)" style="width:100%;max-width:420px;padding:8px 10px;border:1px solid var(--border-mid);border-radius:3px;background:var(--cream);font-size:14px;margin-bottom:14px">
         ${opts}
       </select>
       <label style="display:block;font-size:11px;font-weight:700;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:6px">ARQUIVO OFX</label>
@@ -4185,7 +4318,9 @@ function renderImportarOfx() {
     ` : `<div class="card" style="padding:16px;color:var(--text-muted)">Nenhuma conta ativa cadastrada. Cadastre uma conta em <strong>Bancos &amp; Categorias</strong> antes de importar.</div>`}
 
     <div id="ofx-preview-resultado"></div>
+    ${contas.length ? '<div id="ofx-importacoes-lista"></div>' : ''}
   `;
+  if (contaPadrao) _ofxCarregarImportacoes(contaPadrao.id);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -4208,8 +4343,7 @@ async function abrirConciliarOfx() {
     await _reloadContasBancarias();
   }
   if (!_concContaId) {
-    const ativa = (DATA.contas_bancarias || []).find(c => c.ativo)
-      || (DATA.contas_bancarias || [])[0];
+    const ativa = _contaBancariaOperacionalPadrao(DATA.contas_bancarias || []);
     _concContaId = ativa ? ativa.id : null;
   }
   _concSelId = null;
