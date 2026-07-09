@@ -9576,8 +9576,8 @@ function definirDataAtualizacaoFinanceira() {
       <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:8px;width:340px;overflow:hidden">
         <div style="height:3px;background:linear-gradient(90deg,var(--gold-dark),var(--gold-rich),var(--gold-light),var(--gold-dark))"></div>
         <div style="padding:24px 28px">
-          <div class="fc" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:16px">📋 Data de Atualização Financeira</div>
-          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px">Data em que os dados foram atualizados:</label>
+          <div class="fc" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:var(--gold-dark);margin-bottom:16px">📋 Data-base dos Saldos</div>
+          <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px">Data em que o saldo inicial das contas reflete o saldo real. A partir dela, os lançamentos pagos com conta entram no Saldo Bancário:</label>
           <input type="date" id="input-dt-atualizacao" value="${atual}" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text);box-sizing:border-box">
           <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end">
             <button class="btn" onclick="fecharModal()">Cancelar</button>
@@ -9594,7 +9594,7 @@ function salvarDataAtualizacaoFinanceira() {
   if (!val) { toast('⚠️ Selecione uma data'); return; }
   _salvarDadosLoja({ ..._getDadosLoja(), ultima_atualizacao_financeira: val });
   fecharModal();
-  toast('✅ Data de atualização salva!');
+  toast('✅ Data-base dos saldos salva!');
   renderFinancas(ROLES[currentRole].access['financas'] || 'full');
 }
 
@@ -9668,10 +9668,18 @@ function renderFinancas(access) {
   //   (transferência interna etc.), pois o dinheiro entrou/saiu do banco.
   //   Lançamento pago SEM conta_bancaria_id NÃO entra aqui: não é atribuível a
   //   uma conta real (a criação/edição de lançamento passa a exigir a conta).
+  // Data-base dos saldos: contas_bancarias.saldo_inicial é o saldo REAL de cada
+  // conta NESTA data (dados_loja.ultima_atualizacao_financeira — campo usado só
+  // para exibição/controle desta tela, reaproveitado aqui como data-base). Como
+  // o saldo inicial já embute tudo até a data-base, só entram os movimentos
+  // pagos com conta cuja data é POSTERIOR (>) à data-base — senão haveria dupla
+  // contagem. Sem data-base definida, conta todos os movimentos (legado).
+  const dataBaseSaldo = _getDadosLoja().ultima_atualizacao_financeira || null;
   const saldoInicialContas = (DATA.contas_bancarias || [])
     .filter(c => c.ativo)
     .reduce((s,c)=>s+parseFloat(c.saldo_inicial||0),0);
-  const _movBancaria = (l) => _pago(l) && !!l.conta_bancaria_id && l.categoria!=='tronco';
+  const _movBancaria = (l) => _pago(l) && !!l.conta_bancaria_id && l.categoria!=='tronco'
+    && (!dataBaseSaldo || (l.data && l.data > dataBaseSaldo));
   const recBancario  = lancs.filter(l=>l.tipo==='receita'&&_movBancaria(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const despBancario = lancs.filter(l=>l.tipo==='despesa'&&_movBancaria(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const saldoBancario = saldoInicialContas + recBancario - despBancario;
@@ -9681,18 +9689,21 @@ function renderFinancas(access) {
   const despTronco = lancs.filter(l=>l.tipo==='despesa'&&_pago(l)&&l.categoria==='tronco').reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const saldoTroncoTotal = recTronco - despTronco;
 
-  // ── Saldo Geral = dinheiro total da Loja ────────────────────────
-  // Banco (contas reais, já com saldo inicial) + Tronco Beneficente. O Tronco
-  // COMPÕE o Saldo Geral mas NÃO o Saldo Bancário, porque é fundo separado —
-  // não é saldo de conta corrente/poupança.
-  const saldo = saldoBancario + saldoTroncoTotal;
+  // ── Saldo Geral = saldo das contas bancárias (SEM Tronco) ───────
+  // Por decisão da Loja, o Saldo Geral representa apenas o dinheiro nas contas
+  // bancárias reais (= Saldo Bancário). O Tronco Beneficente é fundo à parte e
+  // NÃO soma aqui — aparece só no seu próprio card.
+  const saldo = saldoBancario;
+  // "A Receber/Pagar" — apenas previsão/pendências (agendado + aberto). NÃO entra
+  // em Receitas/Despesas Pagas, Resultado do mês, Saldo Bancário/Geral nem DRE.
   const totalAgendado = lancs.filter(l=>l.status==='agendado').reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const totalAberto = lancs.filter(l=>l.status==='aberto').reduce((s,l)=>s+parseFloat(l.valor||0),0);
 
-  // ── Totais do mês ──────────────────────────────────────────────
+  // ── Totais do mês (realizado, só pago e impacta resultado) ──────
   const finMes = lancs.filter(l=>l.data?.startsWith(`${anoAtual}-${mesAtual}`));
   const recMes  = finMes.filter(l=>l.tipo==='receita'&&l.status==='pago'&&_impactaResultado(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
   const despMes = finMes.filter(l=>l.tipo==='despesa'&&l.status==='pago'&&_impactaResultado(l)).reduce((s,l)=>s+parseFloat(l.valor||0),0);
+  const resultadoMes = recMes - despMes; // Resultado do mês = Receitas Pagas − Despesas Pagas
 
   // ── Previsão de caixa — MÊS CORRENTE ─────────────────────────
   const fimMes = new Date(anoAtual, hoje.getMonth()+1, 0).toISOString().split('T')[0];
@@ -9844,7 +9855,7 @@ function renderFinancas(access) {
       const dtAtual = _getDadosLoja().ultima_atualizacao_financeira;
       const dtFmt = dtAtual ? fmtData(dtAtual) : 'Não definida';
       return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:8px 16px;background:rgba(184,134,11,0.06);border:1px solid rgba(184,134,11,0.2);border-radius:4px">
-        <span style="font-size:12px;color:var(--text-muted)">📋 Última atualização dos dados: <strong style="color:var(--text)">${dtFmt}</strong></span>
+        <span style="font-size:12px;color:var(--text-muted)">📋 Data-base dos saldos: <strong style="color:var(--text)">${dtFmt}</strong> <span style="font-style:italic">(saldo inicial das contas é o saldo real nesta data)</span></span>
         ${(canEdit || currentRole==='admin')?`<button class="btn" onclick="definirDataAtualizacaoFinanceira()" style="padding:2px 10px;font-size:11px;margin-left:auto">✏️ Definir</button>`:''}
       </div>`;
     })()}
@@ -9886,10 +9897,10 @@ function renderFinancas(access) {
     <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px">
       <div class="stat-card"><div class="stat-label">Receitas Pagas</div><div class="stat-value" style="color:var(--green);font-size:18px">${fmtVal(recMes)}</div><div class="stat-change up">Total: ${fmtVal(receitas)}</div></div>
       <div class="stat-card"><div class="stat-label">Despesas Pagas</div><div class="stat-value" style="color:var(--red);font-size:18px">${fmtVal(despMes)}</div><div class="stat-change down">Total: ${fmtVal(despesas)}</div></div>
-      <div class="stat-card"><div class="stat-label">Saldo Geral</div><div class="stat-value" style="color:${saldo>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldo)}</div><div class="stat-change" style="color:${saldoPrev>=0?'var(--green)':'var(--red)'}">Prev. 30d: ${fmtVal(saldoPrev)}</div></div>
+      <div class="stat-card"><div class="stat-label">Resultado do Mês</div><div class="stat-value" style="color:${resultadoMes>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(resultadoMes)}</div><div class="stat-change" style="color:var(--text-muted)">Receitas − Despesas pagas do mês</div></div>
     </div>
     <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
-      <div class="stat-card" style="border-left:3px solid #1B5EA0"><div class="stat-label">Saldo Bancario</div><div class="stat-value" style="color:${saldoBancario>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoBancario)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial + mov. pagas c/ conta</div></div>
+      <div class="stat-card" style="border-left:3px solid #1B5EA0"><div class="stat-label">Saldo Bancário / Geral</div><div class="stat-value" style="color:${saldoBancario>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoBancario)}</div><div class="stat-change" style="color:var(--text-muted)">Saldo inicial (data-base) + mov. pagas c/ conta</div></div>
       <div class="stat-card" style="border-left:3px solid #8B6000"><div class="stat-label">Tronco Benef.</div><div class="stat-value" style="color:${saldoTroncoTotal>=0?'var(--green)':'var(--red)'};font-size:18px">${fmtVal(saldoTroncoTotal)}</div><div class="stat-change" style="color:var(--text-muted)">Investimento/Reserva</div></div>
       <div class="stat-card"><div class="stat-label">A Receber/Pagar</div><div class="stat-value" style="color:#1B5EA0;font-size:18px">${fmtVal(totalAgendado+totalAberto)}</div><div class="stat-change" style="color:#1B5EA0">${fmtVal(totalAgendado)} agend. / ${fmtVal(totalAberto)} aberto</div></div>
     </div>
@@ -12852,7 +12863,7 @@ async function renderMeuFinanceiro() {
     ${(()=>{
       const dtAtual = _getDadosLoja().ultima_atualizacao_financeira;
       if (!dtAtual) return '';
-      return `<div style="text-align:right;margin:-6px 0 12px;font-size:13px;color:var(--text-muted)">📋 Última atualização Financeira: <strong>${fmtData(dtAtual)}</strong></div>`;
+      return `<div style="text-align:right;margin:-6px 0 12px;font-size:13px;color:var(--text-muted)">📋 Data-base dos saldos: <strong>${fmtData(dtAtual)}</strong></div>`;
     })()}
 
     ${secaoDebitos}
