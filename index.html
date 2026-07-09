@@ -8811,6 +8811,9 @@ async function salvarLancamento() {
 
   if (!descricao || !valor || !data) { toast('Preencha todos os campos obrigatórios'); return; }
 
+  // Pago que mexe em conta bancária exige conta (Tronco é isento).
+  if (_faltaContaBancariaPago(status, categoria, conta_bancaria_id)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
+
   // Fase 3A: data_vencimento depende da flag de auto-sync.
   // - Se o usuário tocou em f-data-venc (_dataVencTocado=true) e há valor, usa.
   // - Caso contrário, espelha 'data' (que pode ter sido reescrita pelo bloco
@@ -8914,8 +8917,12 @@ async function executarPagamentoAgendado(lancId) {
   const dataPag = document.getElementById('pag-data-confirm')?.value;
   if (!dataPag) { toast('Informe a data do pagamento'); return; }
   const contaEl = document.getElementById('pag-conta-confirm');
+  const contaVal = contaEl ? (contaEl.value || null) : null;
+  // Confirmar pagamento sempre gera status 'pago'; exigir conta (Tronco isento).
+  const lancAgendado = DATA.financas.find(l => l.id === lancId);
+  if (_faltaContaBancariaPago('pago', lancAgendado?.categoria, contaVal)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
   const update = { status: 'pago', data: dataPag };
-  if (contaEl) update.conta_bancaria_id = contaEl.value || null;
+  if (contaEl) update.conta_bancaria_id = contaVal;
   const res = await sb.from('financas').update(update).eq('id', lancId);
   if (res.error) { toast('Erro: ' + res.error.message); return; }
   toast('Pagamento confirmado!');
@@ -9092,6 +9099,9 @@ async function salvarEdicaoLancamento(lancId) {
   // _temContasBancarias() gate o select de conta.
   const elConta = document.getElementById('ed-conta-bancaria');
   if (elConta) update.conta_bancaria_id = elConta.value || null;
+  // Pago que mexe em conta bancária exige conta (Tronco isento). Só valida se o
+  // select de conta está presente (senão não há como escolher nesta tela).
+  if (elConta && _faltaContaBancariaPago(status, categoria, update.conta_bancaria_id)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
   const elForma = document.getElementById('ed-forma-pagamento');
   if (elForma) update.forma_pagamento = elForma.value || null;
   const elVenc  = document.getElementById('ed-data-venc');
@@ -9195,6 +9205,20 @@ function _contaPagamentoPadraoId(lanc=null) {
     || _contaBancariaOperacionalPadrao(DATA.contas_bancarias || [])?.id
     || '';
 }
+
+// Regra: lançamento PAGO que movimenta conta bancária exige conta_bancaria_id,
+// para não voltar a criar pagamento sem conta (o Saldo Bancário só soma pagos
+// com conta). Isenções: status não-pago (aberto/agendado ficam livres) e Tronco
+// Beneficente (fundo não bancário / caixa à parte). Só vale quando há contas
+// cadastradas — sem contas não há o que exigir. Retorna true quando FALTA a
+// conta e a gravação deve ser bloqueada.
+function _faltaContaBancariaPago(status, categoria, contaBancariaId) {
+  if ((status || 'pago') !== 'pago') return false;
+  if (categoria === 'tronco') return false;
+  if (!_temContasBancarias()) return false;
+  return !contaBancariaId;
+}
+const _MSG_CONTA_OBRIGATORIA = '⛔ Lançamento pago precisa de uma conta bancária. Selecione a conta.';
 
 // ══════════════════════════════════════════════════════════════════════════
 // FASE 3A — forma_pagamento + data_vencimento + sublinha no extrato
@@ -9455,7 +9479,7 @@ function abrirModalLancamento(prefCat='') {
             <label class="lbl">Conta Bancária <span style="font-weight:400;color:var(--text-muted);font-size:11px">(opcional)</span></label>
             <select id="f-conta-bancaria" style="width:100%;border:1px solid var(--border-mid);border-radius:3px;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:14px;background:var(--cream);color:var(--text)">
               <option value="">— Não vincular —</option>
-              ${_buildContasOptions()}
+              ${_buildContasOptions(_contaPagamentoPadraoId())}
             </select>
             <div style="font-size:10px;color:var(--text-muted);font-style:italic;margin-top:3px">
               Indique onde o dinheiro saiu/entrou. Pode deixar em branco e vincular depois.
@@ -11008,6 +11032,12 @@ function abrirModalAgape() {
               <input id="agape-data" type="date" value="${hoje}" ${inp}>
             </div>
 
+            ${_temContasBancarias() ? `<div>
+              <label class="lbl">Conta Bancária (da despesa)</label>
+              <select id="agape-conta-bancaria" ${inp}>${_buildContasOptions(_contaPagamentoPadraoId())}</select>
+              <div style="font-size:10px;color:var(--text-muted);font-style:italic;margin-top:3px">Conta de onde saiu o pagamento do ágape. Os rateios dos irmãos entram como "em aberto".</div>
+            </div>` : ''}
+
             <!-- Preview do rateio -->
             <div id="agape-preview" style="background:rgba(107,58,0,0.04);border:1px solid rgba(107,58,0,0.2);border-radius:4px;padding:14px 16px;display:none">
               <div id="agape-preview-content"></div>
@@ -11099,8 +11129,14 @@ async function lancarAgape() {
   if (!participantes.length) { toast('Nenhum participante encontrado'); return; }
 
   const valPorCabeca = parseFloat((valor / participantes.length).toFixed(2));
+  // A despesa do ágape nasce paga: exigir conta bancária de onde saiu o dinheiro.
+  const contaAgapeEl = document.getElementById('agape-conta-bancaria');
+  const contaAgape = contaAgapeEl ? (contaAgapeEl.value || null) : null;
+  if (_faltaContaBancariaPago('pago', 'agape', contaAgape)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
   // Lançar a despesa total
-  const { error: errDespAgape } = await sb.from('financas').insert({ descricao, valor, tipo:'despesa', data, categoria:'agape', status:'pago' });
+  const despAgape = { descricao, valor, tipo:'despesa', data, categoria:'agape', status:'pago' };
+  if (contaAgape) despAgape.conta_bancaria_id = contaAgape;
+  const { error: errDespAgape } = await sb.from('financas').insert(despAgape);
   if (errDespAgape) { console.error(errDespAgape); toast('❌ Erro ao registrar despesa: ' + errDespAgape.message); return; }
   // Lançar o débito individual para cada obreiro
   const debitos = participantes.map(m=>({
@@ -12991,6 +13027,8 @@ async function salvarPagamentoMembro(membroId, temDebitos) {
   const contaEl = document.getElementById('pm-conta-bancaria');
   const contaBancariaId = contaEl ? (contaEl.value || null) : null;
   if (!valor || !data) { toast('Preencha valor e data'); return; }
+  // Pagamento de débito/irmão gera lançamento 'pago' (nunca Tronco): exigir conta.
+  if (_faltaContaBancariaPago('pago', null, contaBancariaId)) { toast(_MSG_CONTA_OBRIGATORIA); return; }
 
   if (temDebitos) {
     // Modo com debitos selecionaveis
