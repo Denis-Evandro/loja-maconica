@@ -2,8 +2,16 @@
 
 **Status:** 🚫 BLOQUEIA a implantação/início do SaaS multi-loja
 **Criado em:** 2026-07-02
+**Atualizado em:** 2026-07-03 — C2 verificado; exposições anônimas corrigidas
 **Base:** auditoria de segurança read-only do Mestre Virtual (mestrevirtual.com.br)
 **Projeto Supabase:** trwhvecssvbxklqsbzsc
+
+## Progresso
+- **C2 — VERIFICADO (2026-07-03).** RLS ativo em todas as 21 tabelas. A
+  inspeção das policies achou 4 exposições **críticas** a usuário anônimo e 1
+  **alta**, todas **CORRIGIDAS via SQL** no mesmo dia. Resta o item **médio**
+  (acesso amplo de qualquer autenticado), que será resolvido junto da Fase 1/3
+  do SaaS (scoping por `loja_id`). Detalhe abaixo em C2.
 
 > **Regra de governança:** nenhuma fase do SaaS multi-loja (criar tabela `lojas`,
 > `loja_id`, onboarding, cobrança, RLS por loja) deve ser iniciada enquanto os
@@ -29,22 +37,53 @@
 
 ## Bloqueadores (ordem de prioridade)
 
-### C2 — Confirmar RLS em TODAS as tabelas centrais  🔴 CRÍTICO
+### C2 — RLS em todas as tabelas  ✅ VERIFICADO (2026-07-03)
 Como a chave do cliente é pública, o RLS no Postgres é a única fronteira de
-segurança real. As migrations do repo cobrem as tabelas **financeiras**, mas o
-estado de RLS das tabelas centrais **não está no código** — só dá para
-confirmar no painel do Supabase.
+segurança real. Verificado via `pg_tables`/`pg_policies` no SQL Editor.
 
-- **Tabelas a verificar uma a uma:** `membros`, `presencas`, `sessoes`,
-  `eventos`, `atas`, `financas`, `trabalhos`, `comissoes`, `legislacao`,
-  `usuarios`, `configuracoes`, `acessos_log`, `solicitacoes_edicao`
-  (+ conferir se surgiram outras).
-- **Como:** Supabase → Database → Tables → confirmar "RLS enabled" e que cada
-  tabela tem policies de SELECT/INSERT/UPDATE/DELETE adequadas ao papel.
-- **Impacto se falhar:** qualquer tabela sem RLS = leitura/escrita/exclusão
-  arbitrária de dados pessoais (CPF, endereço, telefone, e-mail) e financeiros
-  por qualquer pessoa na internet com a chave pública.
-- **Dono:** Denis (acesso ao painel). Claude pode guiar tabela a tabela.
+**Resultado:** RLS ativo (`relrowsecurity = true`) nas **21 tabelas** do schema
+`public`, todas com ≥ 2 policies. A inspeção das definições das policies revelou:
+
+**🔴 Corrigido — 4 tabelas abertas a anônimo (`ALL {public} USING true`):**
+`configuracoes`, `trabalhos`, `comissoes`, `solicitacoes_edicao` tinham policy
+`allow_all_*` que permitia leitura/escrita/exclusão **sem login**. As policies
+granulares corretas (`rls_*` p/ `authenticated`) já existiam. **Correção
+aplicada** — removidas as policies frouxas:
+```sql
+drop policy if exists "allow_all_comissoes"  on public.comissoes;
+drop policy if exists "allow_all"            on public.configuracoes;
+drop policy if exists "allow_all_sol"        on public.solicitacoes_edicao;
+drop policy if exists "allow_all_trabalhos"  on public.trabalhos;
+```
+(Confirmado no código que a tela de login lê o nome da loja do `localStorage`,
+não do banco — restringir `configuracoes` a autenticado não quebra o boot.)
+
+**🟠 Corrigido — `acessos_log` legível/gravável por anônimo:**
+`select_acessos`/`insert_acessos` incluíam o papel `anon` (vazava nomes/cargos/
+horários dos irmãos). **Correção aplicada** — substituídas por versões
+só-autenticado:
+```sql
+drop policy if exists "select_acessos" on public.acessos_log;
+drop policy if exists "insert_acessos" on public.acessos_log;
+create policy "acessos_select_auth" on public.acessos_log
+  for select to authenticated using (true);
+create policy "acessos_insert_auth" on public.acessos_log
+  for insert to authenticated with check (true);
+```
+
+**🟡 Pendente (vai com a Fase 1/3 do SaaS) — acesso amplo de qualquer autenticado:**
+tabelas centrais (`membros`, `financas`, `presencas`, `sessoes`, `eventos`,
+`atas`, `legislacao`, `mensalidades`, `lojas_visitantes`, `visitas_externas`)
+usam `authenticated + USING true`: qualquer irmão logado lê/edita/apaga tudo via
+API, ignorando a hierarquia de cargos da UI. Tolerável na loja única atual; no
+multi-loja é **bloqueador** — trocar `USING true` por
+`USING (loja_id = <loja do usuário>)`. Também limpar policies redundantes
+(`escrever_*`/`ler_*` antigas vs `rls_*_*` novas).
+
+**✅ Já corretas:** tabelas financeiras (`contas_bancarias`,
+`categorias_financeiras`, `extratos_bancarios`, `fechamentos_mensais`,
+`importacoes_ofx`) com `is_financeiro_reader()`/`is_financeiro_editor()`;
+`usuarios` restringe escrita à própria linha (`auth_user_id = auth.uid()`).
 
 ### C1 — Corrigir XSS armazenado (campos renderizados sem `_esc()`)  🔴 CRÍTICO
 ~135 interpolações de campos vindos do banco dentro de `innerHTML` sem escape.
@@ -124,8 +163,10 @@ Positivo: hoje não há trackers/cookies de terceiros.
 
 Marcar todos antes de iniciar qualquer fase do SaaS multi-loja:
 
-- [ ] **RLS confirmado tabela por tabela** no Supabase (C2) — todas as tabelas
-      centrais com RLS ativo e policies adequadas.
+- [x] **RLS confirmado tabela por tabela** no Supabase (C2) — 2026-07-03: RLS
+      ativo nas 21 tabelas; 4 exposições anônimas críticas + 1 alta corrigidas
+      via SQL. Resta o scoping por `loja_id` (item médio), que é parte da
+      construção do SaaS (Fase 1/3), não pré-requisito da loja única.
 - [ ] **XSS corrigido e testado** (C1) — `_esc()` aplicado nos campos livres;
       validado com payload real (`<img src=x onerror=...>`) sem execução.
 - [ ] **URLs sanitizadas** (M1) — esquema validado; `javascript:` bloqueado.
